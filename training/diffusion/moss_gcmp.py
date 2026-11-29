@@ -103,9 +103,28 @@ def attach_gcmp(dit, scale=1.0, scope='all', kernel_module='cq_kernels'):
 
 
 def save_gcmp(dit, output_dir, base_model, dtype='bf16'):
+    """Save in the GCMP adapter format. Older gcmp builds have no dtype argument and
+    always write fp32; in that case the file is converted afterwards."""
     import gcmp
-    return gcmp.save_adapter(dit, output_dir, base_model,
-                             dtype={'bf16': torch.bfloat16, 'fp32': torch.float32}[dtype])
+    want = {'bf16': torch.bfloat16, 'fp32': torch.float32}[dtype]
+    try:
+        return gcmp.save_adapter(dit, output_dir, base_model, dtype=want)
+    except TypeError as exc:
+        if 'dtype' not in str(exc):
+            raise
+    out = Path(gcmp.save_adapter(dit, output_dir, base_model) or output_dir)
+    if want != torch.float32:
+        _cast_safetensors(out / 'adapter_model.safetensors', want)
+    return out
+
+
+def _cast_safetensors(path, dtype):
+    from safetensors import safe_open
+    from safetensors.torch import load_file, save_file
+    with safe_open(str(path), framework='pt') as f:
+        meta = f.metadata()
+    tensors = {k: v.to(dtype).contiguous() for k, v in load_file(str(path)).items()}
+    save_file(tensors, str(path), metadata=meta)
 
 
 def load_gcmp(dit, adapter_dir):

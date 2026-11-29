@@ -45,8 +45,10 @@ print('train ok:', [round(l, 4) for l in losses])
 out = run(dit).detach()
 with tempfile.TemporaryDirectory() as d:
     moss_gcmp.save_gcmp(dit, d, 'tiny')
+    from safetensors.torch import load_file
+    assert all(t.dtype == torch.bfloat16 for t in load_file(f'{d}/adapter_model.safetensors').values())
     dit2 = tiny(); moss_gcmp.load_gcmp(dit2, d)
-    assert torch.allclose(run(dit2), out, atol=1e-5)
+    assert torch.allclose(run(dit2), out, atol=1e-3, rtol=1e-2)  # bf16 storage
     print('save/load ok, adapter size', round(moss_gcmp.file_size_mb(d), 3), 'MB')
 
 # 4. blocks-only scope

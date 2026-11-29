@@ -193,6 +193,24 @@ python -m pip install rouge-score sacrebleu
 
 python -m pip install --no-deps fla-core
 
+# xformers' attention kernels ship in a separate `mslk` package that is published
+# only on the PyTorch index. Resolving xformers from PyPI pulls in an empty
+# placeholder `mslk==0.0.0`, which leaves xformers attention unusable. Install the
+# real build if one matches this PyTorch; otherwise keep the placeholder (CQ/GCMP
+# training and serving, and MOSS-Image support, don't need xformers).
+xformers_ok() { python -c 'import xformers.ops as x; x.memory_efficient_attention' >/dev/null 2>&1; }
+if python -c 'import xformers' >/dev/null 2>&1 && ! xformers_ok; then
+    TORCH_CU="cu$(python -c 'import torch; print(torch.version.cuda.replace(".", ""))')"
+    if python -m pip install --no-deps --upgrade mslk --index-url "https://download.pytorch.org/whl/${TORCH_CU}" \
+       && xformers_ok && ! python -m pip check 2>/dev/null | grep -qi mslk; then
+        echo "xformers attention: OK (mslk from the PyTorch ${TORCH_CU} index)"
+    else
+        echo "WARNING: no mslk build matches this PyTorch; xformers attention stays unavailable."
+        echo "         CQ/GCMP training and serving do not use it."
+        python -m pip install --no-deps --force-reinstall "mslk==0.0.0"
+    fi
+fi
+
 echo "[5/6] Checking dependency consistency..."
 python -m pip check
 
@@ -227,12 +245,18 @@ print("Unsloth + Zoo checkpointing API: OK")
 print("ThousandML CQ imports: OK")
 PY
 
+if [[ "${WITH_DIFFUSION:-0}" == 1 ]]; then
+    echo "[extra] Installing image model (MOSS-Image) support..."
+    bash training/diffusion/install_diffusion.sh
+fi
+
 echo "=================================="
 echo " ThousandML installation complete"
 echo "=================================="
 echo "Quantize: ./quantize-model"
 echo "Inference: vllm serve MODEL --quantization cq"
 echo "Training: python training/train.py --help"
+echo "Image models (MOSS-Image): WITH_DIFFUSION=1 ./install.sh, or bash training/diffusion/install_diffusion.sh"
 echo "CQ-compatible acceleration: --checkpointing unsloth --optimizer adamw_torch_fused"
 echo "NOTE: Unsloth fused LoRA, loss, RMSNorm and SwiGLU kernels are NOT wired into CQ training."
 echo "      Installing a package alone cannot enable these kernels."
