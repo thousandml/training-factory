@@ -195,21 +195,46 @@ python -m pip install --no-deps fla-core
 
 # xformers' attention kernels ship in a separate `mslk` package that is published
 # only on the PyTorch index. Resolving xformers from PyPI pulls in an empty
-# placeholder `mslk==0.0.0`, which leaves xformers attention unusable. Install the
-# real build if one matches this PyTorch; otherwise keep the placeholder (CQ/GCMP
-# training and serving, and MOSS-Image support, don't need xformers).
-xformers_ok() { python -c 'import xformers.ops as x; x.memory_efficient_attention' >/dev/null 2>&1; }
-if python -c 'import xformers' >/dev/null 2>&1 && ! xformers_ok; then
+# placeholder `mslk==0.0.0`, which leaves xformers attention unusable.
+# A real mslk build must match this exact PyTorch: a mismatched one fails to load
+# its .so, and because torchao (imported by transformers) imports mslk, that
+# breaks `import transformers` everywhere. So try the builds on the index newest
+# first, keep the first one that passes a full import check, and otherwise
+# restore the placeholder. CQ/GCMP training and serving don't need xformers.
+mslk_ok() {
+    python - >/dev/null 2>&1 <<'PYMSLK'
+import mslk, torchao, transformers
+from transformers import AutoModelForCausalLM  # noqa: F401  (pulls in torchao's quantizers)
+import xformers.ops as x
+x.memory_efficient_attention
+PYMSLK
+}
+if [[ "${SKIP_MSLK:-0}" != 1 ]] && python -c 'import xformers' >/dev/null 2>&1 && ! mslk_ok; then
     TORCH_CU="cu$(python -c 'import torch; print(torch.version.cuda.replace(".", ""))')"
-    if python -m pip install --no-deps --upgrade mslk --index-url "https://download.pytorch.org/whl/${TORCH_CU}" \
-       && xformers_ok && ! python -m pip check 2>/dev/null | grep -qi mslk; then
-        echo "xformers attention: OK (mslk from the PyTorch ${TORCH_CU} index)"
+    MSLK_INDEX="https://download.pytorch.org/whl/${TORCH_CU}"
+    MSLK_VERSIONS=$(python -m pip index versions mslk --index-url "$MSLK_INDEX" 2>/dev/null \
+        | sed -n 's/^Available versions: //p' | tr -d ',' | tr ' ' '\n' | sed 's/+.*//' | awk 'NF' | head -n 8 || true)
+    MSLK_FOUND=""
+    for v in $MSLK_VERSIONS; do
+        echo "Trying mslk ${v} (${TORCH_CU})..."
+        if python -m pip install -q --no-deps --force-reinstall "mslk==${v}" --index-url "$MSLK_INDEX" \
+           && mslk_ok; then
+            MSLK_FOUND="$v"
+            break
+        fi
+    done
+    if [[ -n "$MSLK_FOUND" ]]; then
+        echo "xformers attention: OK (mslk ${MSLK_FOUND} from the PyTorch ${TORCH_CU} index)"
     else
-        echo "WARNING: no mslk build matches this PyTorch; xformers attention stays unavailable."
+        echo "WARNING: no mslk build loads with PyTorch $(python -c 'import torch;print(torch.__version__)');"
+        echo "         keeping the placeholder. xformers attention stays unavailable;"
         echo "         CQ/GCMP training and serving do not use it."
-        python -m pip install --no-deps --force-reinstall "mslk==0.0.0"
+        python -m pip install -q --no-deps --force-reinstall "mslk==0.0.0"
     fi
 fi
+# Whatever happened above, transformers must import cleanly.
+python -c 'import transformers; from transformers import AutoModelForCausalLM' \
+    || { echo "ERROR: transformers fails to import (check mslk/torchao)"; exit 1; }
 
 # Image model (MOSS-Image) support. Runs before the dependency check so that check
 # covers it. It also runs when DiffSynth is already installed from an earlier run,
