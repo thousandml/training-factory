@@ -211,6 +211,14 @@ if python -c 'import xformers' >/dev/null 2>&1 && ! xformers_ok; then
     fi
 fi
 
+# Image model (MOSS-Image) support. Runs before the dependency check so that check
+# covers it. It also runs when DiffSynth is already installed from an earlier run,
+# so its dependencies stay complete and `pip check` keeps passing.
+if [[ "${WITH_DIFFUSION:-0}" == 1 ]] || python -c 'import importlib.util,sys; sys.exit(importlib.util.find_spec("diffsynth") is None)'; then
+    echo "[extra] Installing image model (MOSS-Image) support..."
+    SKIP_TEST=1 bash training/diffusion/install_diffusion.sh
+fi
+
 echo "[5/6] Checking dependency consistency..."
 python -m pip check
 
@@ -245,9 +253,8 @@ print("Unsloth + Zoo checkpointing API: OK")
 print("ThousandML CQ imports: OK")
 PY
 
-if [[ "${WITH_DIFFUSION:-0}" == 1 ]]; then
-    echo "[extra] Installing image model (MOSS-Image) support..."
-    bash training/diffusion/install_diffusion.sh
+if python -c 'import importlib.util,sys; sys.exit(importlib.util.find_spec("diffsynth") is None)'; then
+    python training/diffusion/test_moss_gcmp.py
 fi
 
 echo "=================================="
