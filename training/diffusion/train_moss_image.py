@@ -89,6 +89,11 @@ class MOSSImageAdapterModule(DiffusionTrainingModule):
                                               self.pipe.torch_dtype)
         for unit in self.pipe.units:
             inputs = self.pipe.unit_runner(unit, self.pipe, *inputs)
+        # The VAE encodes in fp32 for quality; the DiT trains in the pipeline dtype (bf16).
+        shared = inputs[0]
+        for key in ('input_latents', 'prompt_embeds'):
+            if torch.is_tensor(shared.get(key)) and shared[key].is_floating_point():
+                shared[key] = shared[key].to(self.pipe.torch_dtype)
         return inputs
 
     def forward(self, data, inputs=None):
