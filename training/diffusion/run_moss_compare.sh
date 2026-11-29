@@ -21,6 +21,16 @@ SEEDS=${SEEDS:-0,1}
 EXTRA=${EXTRA:-}
 export DIFFSYNTH_DOWNLOAD_SOURCE=${DIFFSYNTH_DOWNLOAD_SOURCE:-huggingface}
 
+for d in "$DATA" ${EVAL:+"$EVAL"}; do
+  if [[ ! -f $d/metadata.csv ]]; then
+    echo "ERROR: $d/metadata.csv not found."
+    echo "Build a dataset first, e.g.:"
+    echo "  python training/diffusion/prepare_moss_data.py --hf_dataset diffusers/dog-example --caption 'a photo of sks dog' --out data/dog"
+    echo "  DATA=data/dog/train EVAL=data/dog/eval PROMPTS=training/diffusion/dog_prompts.txt bash training/diffusion/run_moss_compare.sh"
+    exit 1
+  fi
+done
+
 common=(--dataset_base_path "$DATA" --dataset_metadata_path "$DATA/metadata.csv"
         --dataset_repeat "$REPEAT" --max_pixels 1048576 --num_epochs "$EPOCHS"
         --learning_rate "$LR" --use_gradient_checkpointing --dataset_num_workers 4)

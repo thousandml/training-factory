@@ -160,7 +160,7 @@ def parser():
                    help='all = DiT blocks + text refiner (DiffSynth default LoRA layers); blocks = DiT blocks only')
     p.add_argument('--gcmp_scale', type=float, default=1.0)
     p.add_argument('--gcmp_checkpoint', default=None, help='resume GCMP coefficients from an adapter folder')
-    p.add_argument('--kernel_module', default='cq_kernels')
+    p.add_argument('--kernel_module', default='cq.cq_kernels')
     p.add_argument('--save_dtype', choices=['bf16', 'fp32'], default='bf16')
     p.add_argument('--eval_base_path', default=None, help='held-out images for a fixed-noise loss after training')
     p.add_argument('--eval_metadata_path', default=None)

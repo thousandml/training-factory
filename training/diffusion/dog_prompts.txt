@@ -1,0 +1,6 @@
+# Prompts for the diffusers/dog-example test set (trigger: "sks dog").
+a photo of sks dog sitting on a red sofa
+a photo of sks dog running on a beach at sunset
+a watercolor painting of sks dog
+a photo of sks dog wearing a small blue raincoat in the rain
+a photo of a cat sitting on a red sofa

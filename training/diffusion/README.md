@@ -40,7 +40,18 @@ is the default.
 
 ## Data
 
-The dataset is a folder of images plus a `metadata.csv`:
+`prepare_moss_data.py` builds the train and held-out eval folders from a folder of
+images (captions in same-name `.txt` files, or one `--caption` for all) or from a
+Hugging Face dataset. Quick test with the 5-image DreamBooth dog set:
+
+```bash
+python training/diffusion/prepare_moss_data.py --hf_dataset diffusers/dog-example \
+  --caption "a photo of sks dog" --out data/dog
+DATA=data/dog/train EVAL=data/dog/eval PROMPTS=training/diffusion/dog_prompts.txt \
+  bash training/diffusion/run_moss_compare.sh
+```
+
+Each folder holds the images plus a `metadata.csv`:
 
 ```csv
 image,prompt

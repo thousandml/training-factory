@@ -81,14 +81,14 @@ def lora_target_names(dit, scope='all'):
             if isinstance(m, torch.nn.Linear) and name.split('.')[-1] in TARGETS and name.startswith(prefixes)]
 
 
-def _load_kernels(kernel_module='cq_kernels'):
+def _load_kernels(kernel_module='cq.cq_kernels'):
     try:
         importlib.import_module(kernel_module)
     except ImportError as exc:
         print(f'GCMP: {kernel_module} not importable ({exc}); using the torch implementation')
 
 
-def attach_gcmp(dit, scale=1.0, scope='all', kernel_module='cq_kernels'):
+def attach_gcmp(dit, scale=1.0, scope='all', kernel_module='cq.cq_kernels'):
     """Freeze the DiT and wrap the target projections with GCMP. Returns the module names."""
     from _cq_training_license import require_valid
     require_valid()
