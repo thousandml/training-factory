@@ -4,8 +4,11 @@
 Uses a tiny random MOSS-Image DiT, so no model download or GPU is needed:
   python training/diffusion/test_moss_gcmp.py
 """
-import sys, tempfile, torch
+import os, sys, tempfile
 from pathlib import Path
+# CPU test: GPU-only attention backends (xformers, flash-attn) can't run here.
+os.environ.setdefault('DIFFSYNTH_ATTENTION_IMPLEMENTATION', 'torch')
+import torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import moss_gcmp
 from diffsynth.models.moss_image_dit import MOSSImageDiT
