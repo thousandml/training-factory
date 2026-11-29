@@ -3,8 +3,9 @@
 Train GCMP adapters on [MOSS-Image](https://github.com/OpenMOSS/MOSS-Image), a 5B
 text-to-image model (Apache-2.0), and compare them with LoRA on the same data.
 
-This is a preview. The training and sampling scripts work end to end, but the
-results table below is still empty, and ComfyUI loading is not available yet.
+This is a preview. Training and sampling work end to end, and there are first results
+below. ComfyUI loading isn't available yet, and GCMP generation is slower than LoRA until
+merging is added.
 
 ## What it does
 
@@ -122,16 +123,58 @@ DiffSynth's `--enable_model_cpu_offload` or lower `--max_pixels`.
 
 ## Results
 
-To be filled in.
+### MOSS-Image-Base, DreamBooth dog (first run)
 
-| Adapter | Trainable params | Size | s / step | Peak GPU | Held-out loss |
-|---|---:|---:|---:|---:|---:|
-| LoRA r=16 | | | | | |
-| LoRA r=32 | | | | | |
-| GCMP | | | | | |
+Setup: MOSS-Image-Base in bf16, one A40 48 GB. The 5-image `diffusers/dog-example` set
+with the caption "a photo of sks dog", split into 4 training images and 1 held-out image.
+Each adapter ran 1,000 steps (4 images × 50 repeats × 5 epochs) at learning rate 1e-4 with
+gradient checkpointing, on the same 262 layers (DiT blocks + text refiner). Sampling used
+50 steps, CFG 3.0, 1024×1024, the prompts in `dog_prompts.txt`, and seeds 0 and 1.
+
+| Adapter | Trainable params | Adapter file | Held-out flow loss ↓ | Train s/step | Peak GPU | Generation s/image |
+|---|---:|---:|---:|---:|---:|---:|
+| LoRA r=16 | 38.8M | 77.7 MB | 0.818 | 3.3 | 29.7 GB | 74 |
+| LoRA r=32 | 77.7M | 155.4 MB | 0.845 | 3.3 | 30.0 GB | 74 |
+| **GCMP** | **1.4M** | **2.9 MB** | **0.806** | 9.0 | 29.5 GB | 229 |
+
+![MOSS-Image dog comparison: base, GCMP, LoRA r=16, LoRA r=32](../../docs/images/moss_dog_compare.jpg)
+
+*Columns: base model, GCMP, LoRA r=16, LoRA r=32. Rows: the prompts in `dog_prompts.txt`
+(sofa, beach, watercolor, raincoat, cat on a sofa), each with seeds 0 and 1.*
+
+What this run shows:
+
+- **Same subject learning.** All three adapters learn the dog: the base model draws a
+  generic dog for "sks dog", and all three adapters draw the corgi from the training
+  photos. GCMP's images are about as close to LoRA r=32's as LoRA r=16's are (average
+  pixel difference 13–49 vs 11–60), from a file 27× smaller than LoRA r=16 and 54×
+  smaller than LoRA r=32.
+- **All three overfit.** 1,000 steps on 4 photos is too many, so all three adapters carry
+  the orange studio background into other scenes, ignore "watercolor", and pull the cat
+  prompt toward the dog. This comes from the training settings, not the adapter type.
+  A shorter run is next (`EPOCHS=1`).
+- **The held-out loss uses one image.** It's very noisy, so treat it as a hint, not a result.
+- **GCMP is slower here.** Training is 2.7× slower per step than LoRA. Generation is 3.1×
+  slower, because DiffSynth merges LoRA into the weights once, while GCMP is applied at
+  every denoising step. Merging GCMP for single-adapter generation is the next fix.
+
+Reproduce:
+
+```bash
+bash training/diffusion/install_diffusion.sh       # once, after ./install.sh
+python training/diffusion/prepare_moss_data.py --hf_dataset diffusers/dog-example \
+  --caption "a photo of sks dog" --out data/dog
+DATA=data/dog/train EVAL=data/dog/eval PROMPTS=training/diffusion/dog_prompts.txt \
+  bash training/diffusion/run_moss_compare.sh
+# results: runs/moss_compare/summary.md, compare.md, compare.jpg
+```
+
+Runtime on one A40 is about 7–8 hours for all three adapters plus sampling. Use
+`EPOCHS=1` for a shorter run, or `CASES="gcmp lora32"` to skip a case.
 
 ## Not yet supported
 
+- Merging GCMP into the weights for fast single-adapter generation (in progress).
 - Loading GCMP adapters in ComfyUI.
 - Krea 2 and other image models.
 - Multi-adapter serving for image models.

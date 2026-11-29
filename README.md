@@ -543,11 +543,28 @@ The folder is then ready for `--model` in training and for `vllm serve --quantiz
 
 ## Image models (preview): MOSS-Image
 
-GCMP adapters can now be trained on [MOSS-Image](https://github.com/OpenMOSS/MOSS-Image), a 5B text-to-image model, and compared with LoRA on the same data, layers and training loop. See [training/diffusion/README.md](training/diffusion/README.md). This is a preview: training and sampling work, ComfyUI loading is not available yet, and the results table will be filled in as runs finish.
+GCMP now trains on [MOSS-Image](https://github.com/OpenMOSS/MOSS-Image), a 5B text-to-image
+model (Apache-2.0), with the same data, layers and training loop as LoRA. The first test used
+the 5-image DreamBooth dog set on one A40:
+
+| Adapter | Adapter file | Learned the subject | Held-out loss ↓ | Train s/step | Generation s/image |
+|---|---:|:---:|---:|---:|---:|
+| LoRA r=16 | 77.7 MB | ✓ | 0.818 | 3.3 | 74 |
+| LoRA r=32 | 155.4 MB | ✓ | 0.845 | 3.3 | 74 |
+| **GCMP** | **2.9 MB** | ✓ | **0.806** | 9.0 | 229 |
+
+GCMP learned the same dog as LoRA from a file 27–54× smaller. In this run all three adapters
+overfit (1,000 steps on 4 photos), and the held-out loss uses only one image. GCMP is still
+slower: about 2.7× per training step, and about 3× per generated image until GCMP can be
+merged into the weights. Images, details and the reproduce commands are in
+[training/diffusion/README.md](training/diffusion/README.md#results).
 
 ```bash
 bash training/diffusion/install_diffusion.sh
-DATA=data/mydata EVAL=data/myeval bash training/diffusion/run_moss_compare.sh
+python training/diffusion/prepare_moss_data.py --hf_dataset diffusers/dog-example \
+  --caption "a photo of sks dog" --out data/dog
+DATA=data/dog/train EVAL=data/dog/eval PROMPTS=training/diffusion/dog_prompts.txt \
+  bash training/diffusion/run_moss_compare.sh
 ```
 
 ## Limitations
