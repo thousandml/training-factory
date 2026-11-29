@@ -541,6 +541,15 @@ python build_convert_upload.py \
 
 The folder is then ready for `--model` in training and for `vllm serve --quantization cq`. Without `--no-upload`, step 2 also uploads the checkpoint to `--repo-id` (run `hf auth login` first). If step 2 fails after the shards are built, rerun it with `--skip-convert`.
 
+## Image models (preview): MOSS-Image
+
+GCMP adapters can now be trained on [MOSS-Image](https://github.com/OpenMOSS/MOSS-Image), a 5B text-to-image model, and compared with LoRA on the same data, layers and training loop. See [training/diffusion/README.md](training/diffusion/README.md). This is a preview: training and sampling work, ComfyUI loading is not available yet, and the results table will be filled in as runs finish.
+
+```bash
+bash training/diffusion/install_diffusion.sh
+DATA=data/mydata EVAL=data/myeval bash training/diffusion/run_moss_compare.sh
+```
+
 ## Limitations
 
 - **Scope of the results:** one model (Qwen3.8-27B), one dataset (Alpaca), one seed per case. The benchmark subset detects differences of about 5 points, not 1. GCMP ran at LoRA's learning rate, with no sweep. DROP is left out because every model scored about 0.02 on it.

@@ -1,0 +1,7 @@
+# One prompt per line. Replace these with prompts that use your adapter's trigger words or style.
+A portrait photo of a woman reading in a sunlit cafe, shallow depth of field.
+A red fox standing in fresh snow at dawn, detailed fur.
+A minimalist travel poster with the title "EXPLORE" in large blue letters above a mountain illustration.
+A cozy living room with a green sofa, wooden floor and a large window at night.
+An anime-style girl with short silver hair holding an umbrella in the rain.
+A close-up product photo of a ceramic coffee mug on a marble counter.
