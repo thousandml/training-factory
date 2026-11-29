@@ -25,14 +25,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 os.environ.setdefault('TOKENIZERS_PARALLELISM', 'false')
 
+import moss_gcmp  # noqa: E402  (first: it sets the attention backend before diffsynth loads)
 import accelerate  # noqa: E402
 import torch  # noqa: E402
 from diffsynth.core import ModelConfig, UnifiedDataset  # noqa: E402
 from diffsynth.diffusion import (DiffusionTrainingModule, FlowMatchSFTLoss, ModelLogger,  # noqa: E402
                                  add_general_config, add_image_size_config, launch_training_task)
 from diffsynth.pipelines.moss_image import MOSSImagePipeline  # noqa: E402
-
-import moss_gcmp  # noqa: E402
 
 
 class MOSSImageAdapterModule(DiffusionTrainingModule):

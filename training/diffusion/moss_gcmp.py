@@ -7,11 +7,32 @@ refiner blocks (qkv, proj, ffn_gate, ffn_up, ffn_down). LoRA baselines are
 pointed at the same layers so the comparison is fair.
 """
 import importlib
+import importlib.util
 import os
 import sys
 from pathlib import Path
 
 import torch
+
+
+
+def _pick_attention_backend():
+    """DiffSynth picks xformers when it is installed, but xformers' attention needs the
+    separate `mslk` package; without it every attention call fails. Fall back to torch
+    SDPA (which uses the flash kernels) unless flash-attn or a working xformers exists.
+    Must run before diffsynth is imported."""
+    if os.environ.get('DIFFSYNTH_ATTENTION_IMPLEMENTATION'):
+        return
+    if importlib.util.find_spec('flash_attn') or importlib.util.find_spec('flash_attn_interface'):
+        return
+    try:
+        import xformers.ops as xops
+        xops.memory_efficient_attention  # raises when mslk is missing
+    except Exception:
+        os.environ['DIFFSYNTH_ATTENTION_IMPLEMENTATION'] = 'torch'
+
+
+_pick_attention_backend()
 
 # gcmp, cq_linear and the license module are the compiled files in training/.
 TRAINING_DIR = Path(__file__).resolve().parents[1]
