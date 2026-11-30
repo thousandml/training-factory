@@ -28,11 +28,12 @@ fi
 
 # 17 training images x REPEAT 24 = ~400 steps (about 100 per subject, like the 200-step dog run
 # had 50 per photo). Same settings for every adapter.
-DATA=$DATA/train EVAL=$DATA/eval OUT=$OUT PROMPTS=$DATA/prompts.txt \
+MC=$DATA
+DATA=$MC/train EVAL=$MC/eval OUT=$OUT PROMPTS=$MC/prompts.txt \
   EPOCHS=${EPOCHS:-1} REPEAT=${REPEAT:-24} LR=${LR:-1e-4} GRID_ROWS=${GRID_ROWS:-24} \
   bash training/diffusion/run_moss_compare.sh
 
 cols=(base="$OUT/samples/base")
 for c in ${CASES:-gcmp lora16 lora32}; do cols+=("$c=$OUT/samples/$c"); done
-python training/diffusion/eval_multi_concept.py --data "$DATA" --out "$OUT/multi_concept_eval.md" "${cols[@]}"
+python training/diffusion/eval_multi_concept.py --data "$MC" --out "$OUT/multi_concept_eval.md" "${cols[@]}"
 echo "done: $OUT/compare.jpg, $OUT/summary.md, $OUT/multi_concept_eval.md"
