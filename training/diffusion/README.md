@@ -139,6 +139,31 @@ animal with OWLv2, crops it and matches it to the nearest trained subject with D
 Use your own subjects with `prepare_multi_concept.py --concept "<trigger> <class>=<folder>"`
 (repeat for each subject), then `DATA=<out> bash training/diffusion/run_multi_concept.sh`.
 
+## Niche-concept test: latex balloons
+
+Base models mostly draw round or foil balloons. This test checks whether an adapter can teach
+shapes and states the base model gets wrong (heart, pear, over-inflated with a long neck), let
+you control size and interaction, and still leave foil balloons and unrelated prompts alone.
+
+```bash
+bash training/diffusion/run_balloon.sh   # stage 1: download photos + caption + filter, then stops
+# look through data/balloon_raw/kept and delete or fix anything wrong
+bash training/diffusion/run_balloon.sh   # stage 2: train, generate, score
+```
+
+- `fetch_openverse.py` downloads Creative Commons photos from Openverse (mature results excluded)
+  and records the source, creator and license in `attribution.csv`.
+- `vlm_tools.py caption` uses Qwen2.5-VL to caption each photo (material, shape, inflation,
+  size, color, people), drops foil, non-balloon and unsafe photos, and caps each shape so round
+  balloons don't swamp the rare ones. `review.csv` lists every photo and why it was kept or not.
+- `vlm_tools.py score` asks yes/no questions about every generated image (for example "Is there
+  a heart-shaped balloon?", "Is the balloon made of shiny metallic foil?") and reports accuracy
+  for concept, control and preserve prompts (`balloon_prompts.json`).
+- `BATCH_TEST=1` also trains GCMP and LoRA r=16 with gradient accumulation 4, the same number
+  of optimizer steps with 4x the images per step.
+
+Use your own photos by putting them in `data/balloon_raw/images` and running with `FETCH=0`.
+
 ## Hardware
 
 MOSS-Image is a 5B DiT with a 9B text encoder. Training at 1024×1024 with gradient

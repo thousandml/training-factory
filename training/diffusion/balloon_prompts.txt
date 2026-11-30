@@ -1,0 +1,15 @@
+# latex balloon test: concept (rows 1-5), control (6-9), preserve (10-14). Checks in balloon_prompts.json
+a photo of a green heart-shaped latex balloon on a kitchen table
+a photo of an over-inflated red latex balloon with a long stretched neck
+a photo of a pear-shaped yellow latex balloon on a white background
+a photo of a white heart-shaped latex balloon floating in a living room
+a photo of a slightly under-inflated purple latex balloon on a wooden floor
+a photo of a tiny latex balloon next to a huge latex balloon
+a photo of a person holding three latex balloons of different colors
+a photo of a man tying the knot of a blue latex balloon
+a photo of a heart-shaped latex balloon tied to a chair with a ribbon
+a photo of a shiny silver foil star balloon
+a photo of a gold foil number 5 balloon
+a photo of a hot air balloon over a valley
+a photo of a bowl of fruit on a kitchen table
+a photo of a red sofa in a living room

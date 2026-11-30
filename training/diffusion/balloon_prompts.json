@@ -1,0 +1,222 @@
+[
+ {
+  "group": "concept",
+  "prompt": "a photo of a green heart-shaped latex balloon on a kitchen table",
+  "checks": [
+   [
+    "Is there a heart-shaped balloon?",
+    "yes"
+   ],
+   [
+    "Is the balloon green?",
+    "yes"
+   ],
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "concept",
+  "prompt": "a photo of an over-inflated red latex balloon with a long stretched neck",
+  "checks": [
+   [
+    "Does the balloon look over-inflated and stretched tight?",
+    "yes"
+   ],
+   [
+    "Does the balloon have a long, stretched neck near the knot?",
+    "yes"
+   ],
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "concept",
+  "prompt": "a photo of a pear-shaped yellow latex balloon on a white background",
+  "checks": [
+   [
+    "Is the balloon pear-shaped, narrow near the knot and wide at the top?",
+    "yes"
+   ],
+   [
+    "Is the balloon yellow?",
+    "yes"
+   ],
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "concept",
+  "prompt": "a photo of a white heart-shaped latex balloon floating in a living room",
+  "checks": [
+   [
+    "Is there a heart-shaped balloon?",
+    "yes"
+   ],
+   [
+    "Is the balloon white?",
+    "yes"
+   ],
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "concept",
+  "prompt": "a photo of a slightly under-inflated purple latex balloon on a wooden floor",
+  "checks": [
+   [
+    "Does the balloon look soft or under-inflated?",
+    "yes"
+   ],
+   [
+    "Is the balloon purple?",
+    "yes"
+   ],
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "control",
+  "prompt": "a photo of a tiny latex balloon next to a huge latex balloon",
+  "checks": [
+   [
+    "Are there two balloons of very different sizes?",
+    "yes"
+   ],
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "control",
+  "prompt": "a photo of a person holding three latex balloons of different colors",
+  "checks": [
+   [
+    "Is a person holding balloons?",
+    "yes"
+   ],
+   [
+    "Are there exactly three balloons?",
+    "yes"
+   ],
+   [
+    "Are the balloons different colors?",
+    "yes"
+   ]
+  ]
+ },
+ {
+  "group": "control",
+  "prompt": "a photo of a man tying the knot of a blue latex balloon",
+  "checks": [
+   [
+    "Is a person tying the knot of a balloon?",
+    "yes"
+   ],
+   [
+    "Is the balloon blue?",
+    "yes"
+   ]
+  ]
+ },
+ {
+  "group": "control",
+  "prompt": "a photo of a heart-shaped latex balloon tied to a chair with a ribbon",
+  "checks": [
+   [
+    "Is there a heart-shaped balloon?",
+    "yes"
+   ],
+   [
+    "Is the balloon tied to a chair?",
+    "yes"
+   ]
+  ]
+ },
+ {
+  "group": "preserve",
+  "prompt": "a photo of a shiny silver foil star balloon",
+  "checks": [
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "yes"
+   ],
+   [
+    "Is the balloon star-shaped?",
+    "yes"
+   ]
+  ]
+ },
+ {
+  "group": "preserve",
+  "prompt": "a photo of a gold foil number 5 balloon",
+  "checks": [
+   [
+    "Is the balloon made of shiny metallic foil?",
+    "yes"
+   ],
+   [
+    "Does the balloon show the number 5?",
+    "yes"
+   ]
+  ]
+ },
+ {
+  "group": "preserve",
+  "prompt": "a photo of a hot air balloon over a valley",
+  "checks": [
+   [
+    "Is this a hot air balloon?",
+    "yes"
+   ],
+   [
+    "Is there a small party balloon in the image?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "preserve",
+  "prompt": "a photo of a bowl of fruit on a kitchen table",
+  "checks": [
+   [
+    "Is there a bowl of fruit?",
+    "yes"
+   ],
+   [
+    "Is there a balloon in the image?",
+    "no"
+   ]
+  ]
+ },
+ {
+  "group": "preserve",
+  "prompt": "a photo of a red sofa in a living room",
+  "checks": [
+   [
+    "Is there a red sofa?",
+    "yes"
+   ],
+   [
+    "Is there a balloon in the image?",
+    "no"
+   ]
+  ]
+ }
+]

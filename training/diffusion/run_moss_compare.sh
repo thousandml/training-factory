@@ -50,13 +50,17 @@ for c in $CASES; do
 done
 
 echo "### sampling"
-python training/diffusion/generate_moss_image.py --prompts "$PROMPTS" --seeds "$SEEDS" --out "$OUT/samples/base"
+if [[ ! -f $OUT/samples/base/timing.json ]]; then
+  python training/diffusion/generate_moss_image.py --prompts "$PROMPTS" --seeds "$SEEDS" --out "$OUT/samples/base"
+fi
 cols=(base="$OUT/samples/base")
 for c in $CASES; do
   last=$(python -c "import json;print(json.load(open('$OUT/$c/train_summary.json'))['final_adapter'])")
   if [[ $c == gcmp ]]; then flag=(--gcmp "$last"); else flag=(--lora "$last"); fi
-  python training/diffusion/generate_moss_image.py --prompts "$PROMPTS" --seeds "$SEEDS" \
-      --out "$OUT/samples/$c" "${flag[@]}"
+  if [[ ! -f $OUT/samples/$c/timing.json ]]; then
+    python training/diffusion/generate_moss_image.py --prompts "$PROMPTS" --seeds "$SEEDS" \
+        --out "$OUT/samples/$c" "${flag[@]}"
+  fi
   cols+=("$c=$OUT/samples/$c")
 done
 python training/diffusion/make_grid.py --max_rows "${GRID_ROWS:-12}" --out "$OUT/compare.jpg" "${cols[@]}"
