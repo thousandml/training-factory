@@ -71,6 +71,8 @@ def parse_json(text):
 def cmd_caption(a):
     vlm = VLM(a.model, a.device)
     files = sorted(f for f in Path(a.images).iterdir() if f.suffix.lower() in EXTS)
+    if not files:
+        raise SystemExit(f'no images in {a.images}')
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rows, keep = [], []

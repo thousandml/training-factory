@@ -24,7 +24,7 @@ P=training/diffusion/balloon_prompts
 export DIFFSYNTH_DOWNLOAD_SOURCE=${DIFFSYNTH_DOWNLOAD_SOURCE:-huggingface}
 
 # Stage 1: photos + captions
-if [[ ! -d $RAW/kept ]]; then
+if [[ ! -f $RAW/review.csv ]]; then
   if [[ ${FETCH:-1} == 1 ]]; then
     python training/diffusion/fetch_openverse.py --out "$RAW" --per_query ${PER_QUERY:-60} \
       --query "latex balloon" --query "heart shaped latex balloon" --query "heart balloon" \
@@ -32,6 +32,14 @@ if [[ ! -d $RAW/kept ]]; then
       --query "pear shaped balloon" --query "balloon knot" --query "person holding balloons" \
       --query "balloons party" --query "single red balloon" --query "colorful balloons"
   fi
+  n=$(find "$RAW/images" -maxdepth 1 -type f 2>/dev/null | wc -l)
+  if [[ $n -lt 2 ]]; then
+    echo "ERROR: only $n images in $RAW/images. The download failed or got nothing."
+    echo "Check access with: curl -sI 'https://api.openverse.org/v1/images/?q=balloon' | head -1"
+    echo "Or put your own photos in $RAW/images and run again with FETCH=0."
+    exit 1
+  fi
+  rm -rf "$RAW/kept"
   python training/diffusion/vlm_tools.py caption --images "$RAW/images" --out "$RAW/kept" \
     --model "$VLM" --max_per_shape ${MAX_PER_SHAPE:-40}
   echo
