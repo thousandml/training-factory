@@ -115,6 +115,30 @@ prompts and seeds with each adapter and with no adapter, and writes:
 - `compare.md`: size, load time and speed
 - `summary.md`: parameters, size, step time, peak memory and validation loss
 
+## Multi-concept test (do subjects blend?)
+
+Several subjects trained into ONE adapter, each with its own trigger. The default set from
+the DreamBooth dataset is three dogs that look alike (a fluffy corgi, a chow, a border collie)
+and a grey cat:
+
+```bash
+bash training/diffusion/run_multi_concept.sh
+```
+
+This clones the DreamBooth dataset, builds `data/multi` with `prepare_multi_concept.py`
+(one photo per subject held out for the validation loss), trains GCMP, LoRA r=16 and
+LoRA r=32 with the same settings (about 400 steps), generates solo, pair and plain-class
+prompts, and scores the images with `eval_multi_concept.py`. That script finds each
+animal with OWLv2, crops it and matches it to the nearest trained subject with DINOv2.
+`multi_concept_eval.md` reports:
+- solo: how often the right subject shows up
+- pair: how often both subjects show up as two different identities, and how often they
+  blended into one or one was missing
+- class: how close "a photo of a dog" gets to a trained subject (lower means less leaking)
+
+Use your own subjects with `prepare_multi_concept.py --concept "<trigger> <class>=<folder>"`
+(repeat for each subject), then `DATA=<out> bash training/diffusion/run_multi_concept.sh`.
+
 ## Hardware
 
 MOSS-Image is a 5B DiT with a 9B text encoder. Training at 1024×1024 with gradient

@@ -5,7 +5,7 @@
 #
 # DATA must contain metadata.csv (columns: image, prompt) and the images.
 # Optional: EVAL=data/myeval (held-out images + metadata.csv), PROMPTS=prompts.txt,
-# EPOCHS, LR, OUT, CASES ("gcmp lora16 lora32"), and any extra training flags in EXTRA.
+# EPOCHS, LR, OUT, CASES ("gcmp lora16 lora32"), GRID_ROWS, and any extra training flags in EXTRA.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -59,7 +59,7 @@ for c in $CASES; do
       --out "$OUT/samples/$c" "${flag[@]}"
   cols+=("$c=$OUT/samples/$c")
 done
-python training/diffusion/make_grid.py --out "$OUT/compare.jpg" "${cols[@]}"
+python training/diffusion/make_grid.py --max_rows "${GRID_ROWS:-12}" --out "$OUT/compare.jpg" "${cols[@]}"
 
 echo "### training summary"
 python - "$OUT" $CASES <<'EOF'
