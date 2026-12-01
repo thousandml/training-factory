@@ -106,16 +106,27 @@ print('dataset:', len(list(dst.glob('*.png'))), 'images ->', dst)
 EOF
 fi
 
-# 3. ComfyUI headless
+# 3. ComfyUI headless. A server left over from an earlier run would answer on the same port with
+#    the old code loaded (that silently used stale GCMP code once), so refuse to start next to one.
+if curl -sf "http://127.0.0.1:$PORT/system_stats" > /dev/null; then
+  echo "ERROR: something already answers on port $PORT, probably a ComfyUI left over from an earlier run:"
+  ps aux | grep "[m]ain.py" || true
+  echo "Stop it (pkill -f ComfyUI/main.py) or use another PORT=..., then run this again."
+  exit 1
+fi
 python "$COMFY/main.py" --listen 127.0.0.1 --port "$PORT" --disable-auto-launch > "$OUT/comfyui.log" 2>&1 &
 SERVER=$!
-trap 'kill $SERVER 2>/dev/null || true' EXIT
+trap 'kill $SERVER 2>/dev/null; sleep 2; kill -9 $SERVER 2>/dev/null || true' EXIT
+trap 'exit 130' INT TERM   # Ctrl+C: exit, which runs the EXIT trap and stops the server
 for i in $(seq 1 180); do
   curl -sf "http://127.0.0.1:$PORT/system_stats" > /dev/null && break
   kill -0 $SERVER 2>/dev/null || { echo "ComfyUI exited, see $OUT/comfyui.log"; tail -30 "$OUT/comfyui.log"; exit 1; }
   sleep 2
 done
 grep -i "gcmp\|training-factory" "$OUT/comfyui.log" || true
+if ! grep -q "Train LoRA node patched" "$OUT/comfyui.log"; then
+  echo "WARNING: the log has no 'GCMP: Train LoRA node patched' line; GCMP training may train every layer."
+fi
 if grep -q "IMPORT FAILED.*training-factory" "$OUT/comfyui.log"; then
   echo "The GCMP node failed to import; see $OUT/comfyui.log"; exit 1
 fi
