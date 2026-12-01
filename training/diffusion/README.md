@@ -266,9 +266,69 @@ DATA=data/dog/train EVAL=data/dog/eval PROMPTS=training/diffusion/dog_prompts.tx
 Runtime on one A40 is about 7–8 hours for all three adapters plus sampling. Use
 `EPOCHS=1` for a shorter run, or `CASES="gcmp lora32"` to skip a case.
 
+### DreamBooth dog, 200 steps
+
+Same setup, but 1 epoch (200 steps), which fixed most of the overfitting.
+
+| Adapter | Adapter file | Held-out flow loss ↓ | Train s/step | Generation s/image |
+|---|---:|---:|---:|---:|
+| LoRA r=16 | 77.7 MB | 0.804 | 3.3 | 74 |
+| LoRA r=32 | 155.4 MB | 0.805 | 3.3 | 74 |
+| GCMP | 2.9 MB | 0.805 | 9.0 | 229 (before merging was added) |
+
+![MOSS-Image dog comparison at 200 steps](../../docs/images/moss_dog_compare_200steps.jpg)
+
+- The scenes, the raincoat and real cats came back with all three adapters.
+- GCMP keeps the corgi as well as LoRA r=16. Its watercolor images look more like photos, and
+  it changes the unrelated cat prompt a bit more than LoRA r=16 does.
+- Learning rate: GCMP at 5e-5 (instead of 1e-4) left the cat and watercolor prompts alone but
+  mostly lost the dog (held-out loss 0.807). The right learning rate for GCMP is probably in
+  between; a 7e-5 run is planned.
+
+### Multi-concept: four subjects in one adapter
+
+`run_multi_concept.sh`: a fluffy corgi, a chow, a border collie and a grey cat from the
+DreamBooth set, each with its own trigger, 17 training photos, 408 steps, learning rate 1e-4.
+Scored automatically (OWLv2 finds each animal, DINOv2 matches it to the nearest trained subject),
+2 seeds per prompt.
+
+| Adapter | Adapter file | Held-out loss ↓ | Solo: right subject | Solo: similarity to subject | Pair: kept apart | Pair: blended or missing | Plain "dog"/"cat" pulled toward a subject (lower = better) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Base | – | – | 3/8 | 0.13 | 2/12 | 2/12 | 0.20 |
+| LoRA r=16 | 77.7 MB | 0.667 | 4/8 | 0.28 | 3/12 | 2/12 | 0.21 |
+| LoRA r=32 | 155.4 MB | 0.667 | 3/8 | 0.31 | 2/12 | 5/12 | 0.25 |
+| GCMP | 2.9 MB | 0.670 | 4/8 | 0.37 | 4/12 | 1/12 | 0.44 |
+
+What it shows, honestly: the run is too short to answer the blending question. About 100 steps
+per subject was enough for every adapter to learn the grey cat, but none of them clearly learned
+the three dogs, so most "pair" images show generic dogs. GCMP has the highest similarity to the
+subjects and the fewest blended pairs, but with 12 pair images that difference is within noise.
+GCMP also pulls the plain "a cat" prompt toward the trained cat the most (0.44), the same
+stronger-effect pattern as in the dog run at this learning rate. Next: a longer run
+(`REPEAT=72`, about 1,200 steps).
+
+### Niche concept: latex balloons
+
+`run_balloon.sh`: 46 hand-checked Creative Commons photos (21 round, 13 heart, 11 pear,
+1 over-inflated with a long neck), 41 for training, about 490 steps. Scored by Qwen2.5-VL with
+yes/no questions about each image, 2 seeds per prompt.
+
+| Adapter | Adapter file | Held-out loss ↓ | Concept | Control | Preserve (foil, unrelated) | All |
+|---|---:|---:|---:|---:|---:|---:|
+| Base | – | – | 23/30 | 17/18 | 20/20 | 60/68 (88%) |
+| LoRA r=16 | 77.7 MB | 0.770 | 25/30 | 13/18 | 20/20 | 58/68 (85%) |
+| LoRA r=32 | 155.4 MB | 0.771 | 23/30 | 15/18 | 20/20 | 58/68 (85%) |
+| GCMP | 2.9 MB | 0.779 | 23/30 | 15/18 | 20/20 | 58/68 (85%) |
+
+What it shows: a tie, and a test that was too easy. MOSS-Image already draws heart, pear and
+long-neck latex balloons well, so all four columns look almost the same, and no adapter learned
+"over-inflated" or "under-inflated" (those states barely appear in the web photos). All three
+adapters left foil balloons and unrelated prompts untouched. A useful version of this test needs
+a dataset built around what the base model gets wrong.
+
 ## Not yet supported
 
-- Merging GCMP into the weights for fast single-adapter generation (in progress).
 - Loading GCMP adapters in ComfyUI.
+- GCMP for SDXL, Flux and other image models (MOSS-Image only for now).
 - Krea 2 and other image models.
 - Multi-adapter serving for image models.

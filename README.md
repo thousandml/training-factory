@@ -554,10 +554,22 @@ the 5-image DreamBooth dog set on one A40:
 | **GCMP** | **2.9 MB** | ✓ | **0.806** | 9.0 | 229 |
 
 GCMP learned the same dog as LoRA from a file 27–54× smaller. In this run all three adapters
-overfit (1,000 steps on 4 photos), and the held-out loss uses only one image. GCMP is still
-slower: about 2.7× per training step, and about 3× per generated image until GCMP can be
-merged into the weights. Images, details and the reproduce commands are in
-[training/diffusion/README.md](training/diffusion/README.md#results).
+overfit (1,000 steps on 4 photos), and the held-out loss uses only one image. A 200-step rerun
+fixed the overfitting, with held-out loss 0.805 (GCMP), 0.804 (LoRA r=16) and 0.805 (LoRA r=32).
+
+Two more tests, both with all three adapters at the same settings:
+- **Four subjects in one adapter** (three similar dogs and a cat): too short to answer the
+  blending question; every adapter learned the cat but not clearly the dogs. GCMP had the fewest
+  blended pairs (1/12 vs 2/12 and 5/12), within noise for 12 images. A longer run is next.
+- **Latex balloons (niche concept):** a tie (85% for all three adapters, 88% for the base model).
+  MOSS-Image already draws these shapes, so this test couldn't separate the adapters.
+
+GCMP trains about 2.7× slower per step than LoRA. GCMP can now be merged into the weights
+(`--merge`); the merged model is a plain MOSS-Image model, so generation should run at the
+base model's speed with no extra VRAM (the earlier 229 s/image was GCMP applied as separate
+layers; the GPU benchmark for this is `run_adapter_benchmark.sh`). Existing LoRAs can be converted to GCMP
+without their training data (`run_lora_to_gcmp.sh`). Images, details and the reproduce
+commands are in [training/diffusion/README.md](training/diffusion/README.md#results).
 
 ```bash
 bash training/diffusion/install_diffusion.sh
