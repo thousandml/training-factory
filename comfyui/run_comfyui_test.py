@@ -12,6 +12,7 @@ import json
 import shutil
 import sys
 import time
+import urllib.error
 import urllib.request
 from pathlib import Path
 
@@ -36,7 +37,11 @@ class Comfy:
             raise RuntimeError(f'ComfyUI rejected the workflow: {e.read().decode()[:2000]}') from None
         t0 = time.time()
         while time.time() - t0 < timeout:
-            h = self._req(f'/history/{pid}')
+            try:
+                h = self._req(f'/history/{pid}')
+            except urllib.error.URLError:
+                raise SystemExit('ComfyUI stopped responding (the server process died, usually out of CPU RAM '
+                                 'or a crash). See comfyui.log in the output folder, and dmesg | tail.') from None
             if pid in h:
                 st = h[pid].get('status', {})
                 if st.get('status_str') != 'success':
@@ -85,7 +90,8 @@ def main():
     p.add_argument('--sampler', default='euler')
     p.add_argument('--scheduler', default='normal')
     p.add_argument('--lora_bypass', action='store_true', help='train LoRA in bypass mode too (quantized models)')
-    p.add_argument('--offloading', action='store_true')
+    p.add_argument('--offloading', action='store_true', help='offload weights to CPU while training (less VRAM)')
+    p.add_argument('--checkpoint_depth', type=int, default=2)
     p.add_argument('--dataset', default='gcmp_dog', help='folder in ComfyUI/input')
     p.add_argument('--prompts', required=True)
     p.add_argument('--seeds', default='0,1')
@@ -123,7 +129,8 @@ def main():
         prefix = f'loras/gcmp_test_{a.tag}_{case}'
         print(f'### training {case}: {algo} rank={rank} lr={lr} steps={a.steps}', flush=True)
         wf = train_workflow(train_model, a.dataset, algorithm=algo, steps=a.steps, learning_rate=lr, rank=rank,
-                            prefix=prefix, bypass_mode=(algo == 'GCMP' or a.lora_bypass), offloading=a.offloading)
+                            prefix=prefix, bypass_mode=(algo == 'GCMP' or a.lora_bypass), offloading=a.offloading,
+                            checkpoint_depth=a.checkpoint_depth)
         _, secs = comfy.run(wf)
         files = sorted((cdir / 'output' / 'loras').glob(f'gcmp_test_{a.tag}_{case}_*.safetensors'),
                        key=lambda f: f.stat().st_mtime)

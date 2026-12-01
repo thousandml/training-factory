@@ -60,7 +60,7 @@
       "quantized_backward": false,
       "algorithm": "GCMP",
       "gradient_checkpointing": true,
-      "checkpoint_depth": 1,
+      "checkpoint_depth": 2,
       "offloading": false,
       "existing_lora": "[None]",
       "bucket_mode": false,

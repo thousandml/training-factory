@@ -33,7 +33,7 @@ def loader_nodes(model):
 
 def train_workflow(model, dataset_folder, algorithm='GCMP', steps=400, learning_rate=1e-4, rank=16,
                    prefix='loras/gcmp_adapter', bypass_mode=True, batch_size=1, seed=0,
-                   gradient_checkpointing=True, offloading=False):
+                   gradient_checkpointing=True, offloading=False, checkpoint_depth=2):
     """Train an adapter on a folder in ComfyUI/input (images with same-name .txt captions).
     model: checkpoint file name, or a dict of split files (see loader_nodes)."""
     wf, m, clip, vae = loader_nodes(model)
@@ -46,7 +46,9 @@ def train_workflow(model, dataset_folder, algorithm='GCMP', steps=400, learning_
             'batch_size': batch_size, 'grad_accumulation_steps': 1, 'steps': steps,
             'learning_rate': learning_rate, 'rank': rank, 'optimizer': 'AdamW', 'loss_function': 'MSE',
             'seed': seed, 'training_dtype': 'bf16', 'lora_dtype': 'fp32', 'quantized_backward': False,
-            'algorithm': algorithm, 'gradient_checkpointing': gradient_checkpointing, 'checkpoint_depth': 1,
+            'algorithm': algorithm, 'gradient_checkpointing': gradient_checkpointing,
+            # depth 1 is the whole diffusion model (no memory saved); depth 2 checkpoints each block
+            'checkpoint_depth': checkpoint_depth,
             'offloading': offloading, 'existing_lora': '[None]', 'bucket_mode': False, 'bypass_mode': bypass_mode}},
         '5': {'class_type': 'SaveLoRA', 'inputs': {'lora': ['4', 0], 'prefix': prefix, 'steps': ['4', 2]}},
         '6': {'class_type': 'LossGraphNode', 'inputs': {'loss': ['4', 1], 'filename_prefix': prefix + '_loss'}},
