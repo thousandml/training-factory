@@ -129,17 +129,22 @@ class GCMPDiff(WeightAdapterTrainBase):
         self.gcmp_coef = torch.nn.Parameter(coef)
         self.scale = float(scale)
 
+    def _coef_on(self, device):
+        # resumed adapters are loaded on the CPU; .to() keeps the gradient path to the parameter
+        c = self.gcmp_coef
+        return c if c.device == device else c.to(device)
+
     def __call__(self, w):
         if w.ndim != 2:
             return w
-        D = _DenseDelta.apply(self.gcmp_coef, w.shape[0], w.shape[1], CHUNK)
+        D = _DenseDelta.apply(self._coef_on(w.device), w.shape[0], w.shape[1], CHUNK)
         return (w.float() + self.scale * D).to(w.dtype)
 
     def h(self, x, base_out):
         if not x.is_floating_point() or base_out.shape[-1] == 0:
             return 0
         scale = self.scale * getattr(self, 'multiplier', 1.0)
-        return (delta(x, self.gcmp_coef, base_out.shape[-1]) * scale).to(base_out.dtype)
+        return (delta(x, self._coef_on(x.device), base_out.shape[-1]) * scale).to(base_out.dtype)
 
     def passive_memory_usage(self):
         return sum(p.numel() * p.element_size() for p in self.parameters())

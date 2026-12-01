@@ -127,7 +127,11 @@ with tempfile.TemporaryDirectory() as d:
     f = os.path.join(d, 'a.safetensors')
     st.save_file({k: v.detach().cpu().contiguous() for k, v in lsd.items()}, f)
     lsd2 = _setup_lora_adapters(MockPatcher(Net().to(dev)), comfy.utils.load_torch_file(f), 'GCMP', torch.float32, 8)[0]
-    check('save -> reload -> resume', rel(lsd2[f'{key}.gcmp_coef'], coef) < 1e-6)
+    resumed = lsd2[f'{key}.gcmp_coef']
+    check('save -> reload -> resume', rel(resumed.cpu(), coef.cpu()) < 1e-6)
+    t3 = gc.GCMPDiff(resumed.detach().cpu().clone())  # resumed adapters come back on the CPU
+    r = rel(t3.h(x, x @ W.t()), d_ref)
+    check('resumed adapter works on the model device', r < 1e-3, f'(rel diff {r:.1e})')
 
 print('ALL OK' if ok else 'SOME CHECKS FAILED')
 sys.exit(0 if ok else 1)
