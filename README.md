@@ -541,6 +541,27 @@ python build_convert_upload.py \
 
 The folder is then ready for `--model` in training and for `vllm serve --quantization cq`. Without `--no-upload`, step 2 also uploads the checkpoint to `--repo-id` (run `hf auth login` first). If step 2 fails after the shards are built, rerun it with `--skip-convert`.
 
+## ComfyUI
+
+GCMP works inside ComfyUI on any model ComfyUI supports (SD1.5, SDXL, Flux, Wan, Qwen-Image and
+others), through ComfyUI's own nodes:
+
+```bash
+cd ComfyUI/custom_nodes && git clone https://github.com/thousandml/training-factory
+```
+
+- **Load:** put GCMP files in `models/loras` and use the regular Load LoRA nodes or **Load GCMP
+  Adapter**. The adapter is merged into the weights when the model loads: normal speed, no extra
+  VRAM, strength slider works.
+- **Train:** the built-in **Train LoRA** node gets **GCMP** as an `algorithm` (use bypass mode and
+  learning rate 1e-4).
+- **Convert your LoRAs:** `comfyui/lora_to_gcmp.py` makes a GCMP adapter from a LoRA without its
+  training data.
+
+Setup, workflows (including Krea 2: train on RAW, generate with Turbo) and one-command GPU tests for
+SDXL and Krea 2: [comfyui/README.md](comfyui/README.md).
+Currently Linux x86-64 with Python 3.12.
+
 ## Image models (preview): MOSS-Image
 
 GCMP now trains on [MOSS-Image](https://github.com/OpenMOSS/MOSS-Image), a 5B text-to-image
