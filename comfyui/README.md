@@ -42,6 +42,11 @@ Settings that differ from LoRA:
 - `bypass_mode`: **on**. GCMP trains on activations in bypass mode; with it off, GCMP rebuilds each
   layer's full weight change at every step, which is slower.
 - `lora_dtype`: fp32 is the safest.
+- Layers: with GCMP the node trains only the attention and MLP projections inside the model's
+  repeated blocks. Timestep/text embeddings, modulation layers, the input and output layers,
+  biases and norms stay frozen (LoRA keeps ComfyUI's default of training everything). A full-rank
+  change to those global layers moves every block at once and damaged the images in our first
+  Krea 2 run.
 
 ## Generate with it
 
@@ -106,3 +111,27 @@ photos, trains GCMP, LoRA r=16 and LoRA r=32 with the Train LoRA node, and gener
 prompts and seeds with each. Results: `runs/comfyui_<model>/summary.md` and `compare.jpg`.
 Krea 2 in bf16 needs an 80 GB GPU; for 48 GB, add
 `KREA_RAW=krea2_raw_fp8_scaled.safetensors KREA_TURBO=krea2_turbo_fp8_scaled.safetensors KREA_TE=qwen3vl_4b_fp8_scaled.safetensors`.
+
+## Results so far
+
+**Krea 2, first run** (trained on RAW fp8, generated with Turbo, 400 steps on 5 corgi photos,
+one A40):
+
+| Adapter | File | Adapter params | Train s/step | Generation s/image |
+|---|---:|---:|---:|---:|
+| Base (Turbo) | – | – | – | 11.2 |
+| LoRA r=16 | 235 MB | 58.7M | 5.0 | 11.1 |
+| LoRA r=32 | 470 MB | 117.3M | 5.0 | 11.2 |
+| GCMP | 7.9 MB | 1.9M | 12.6 | 11.1 |
+
+Merged GCMP generates at exactly base speed. But this GCMP run failed on quality: the images came
+out blurry and "felted" on every prompt, including prompts without the trained dog, while both
+LoRAs learned the corgi. In that run GCMP was trained on every linear layer and bias, including
+the timestep conditioning, input and output layers; those global layers changed the most. GCMP now
+trains only the block projections (as on MOSS-Image, where it matched LoRA). A rerun with
+learning rates 1e-4 and 5e-5 is next:
+
+```bash
+MODEL=krea2 CASES=gcmp,gcmp@5e-5,lora16,lora32 bash comfyui/run_comfyui_test.sh
+```
+

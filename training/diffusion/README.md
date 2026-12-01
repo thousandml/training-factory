@@ -326,6 +326,41 @@ long-neck latex balloons well, so all four columns look almost the same, and no 
 adapters left foil balloons and unrelated prompts untouched. A useful version of this test needs
 a dataset built around what the base model gets wrong.
 
+### Disk, VRAM and speed (`run_adapter_benchmark.sh`)
+
+The 200-step dog adapters, 10 images each (5 prompts × 2 seeds), 50 steps at 1024×1024, one A40:
+
+| Case | File on disk | 100 adapters on disk | Extra VRAM while generating | Load / merge | Seconds per image | Peak VRAM |
+|---|---:|---:|---:|---:|---:|---:|
+| Base model | – | – | 0 | – | 75.3 | 27.5 GB |
+| LoRA r=16 (fused) | 77.7 MB | 7.8 GB | ~0 | 0.5 s | 75.5 | 27.5 GB |
+| LoRA r=32 (fused) | 155.4 MB | 15.5 GB | ~0 | 0.7 s | 75.3 | 27.5 GB |
+| GCMP, separate layers | 2.9 MB | 0.29 GB | 5.5 MB | 2.9 s | 231.9 | 27.5 GB |
+| **GCMP, merged** | **2.9 MB** | **0.29 GB** | ~0 | 6.2 s | **75.4** | 27.5 GB |
+| GCMP, merged at 0.7 | 2.9 MB | 0.29 GB | ~0 | 5.7 s | 75.4 | 27.5 GB |
+
+- Merging removes GCMP's generation slowdown: 75.4 s per image, the same as the base model and LoRA.
+- Merged GCMP gives practically the same images as GCMP as separate layers (DINO similarity 0.986,
+  mean pixel difference 2.1 out of 255), from bf16 rounding of the merged weights.
+- Once merged, neither LoRA nor GCMP uses extra VRAM (the ~8 MB is allocator noise). GCMP's
+  advantage is on disk (27–54× smaller files) and when many adapters stay loaded side by side.
+- Merging takes about 6 seconds, against under 1 second for fusing a LoRA.
+
+### LoRA → GCMP conversion (`run_lora_to_gcmp.sh`)
+
+The 200-step LoRA r=32 dog adapter taught GCMP through 48 generated images (24 prompts × 2 seeds,
+none of them the test prompts), 352 steps. On the 5 test prompts × 2 seeds, compared with the
+LoRA's own images:
+
+| Images | DINO similarity to the LoRA's images ↑ | Pixel difference ↓ |
+|---|---:|---:|
+| GCMP converted from the LoRA (2.9 MB) | 0.53 | 36.6 |
+| Base model | 0.21 | 41.0 |
+
+The converted adapter picked up the LoRA's corgi (ears, coloring) and is clearly closer to the
+LoRA than the base model is, but it is not a faithful copy yet. More teaching prompts and seeds
+and longer training are the next things to try.
+
 ## Not yet supported
 
 - Loading GCMP adapters in ComfyUI.

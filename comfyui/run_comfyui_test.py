@@ -115,7 +115,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     prompts = [ln.strip() for ln in Path(a.prompts).read_text().splitlines() if ln.strip() and not ln.startswith('#')]
     seeds = [int(s) for s in a.seeds.split(',')]
-    cases = [c for c in a.cases.split(',') if c]
+    # a case is gcmp, lora16, lora32, ... optionally with its own learning rate: gcmp@5e-5
+    specs = []
+    for c in (c.strip() for c in a.cases.split(',') if c.strip()):
+        kind, _, lr = c.partition('@')
+        specs.append((c.replace('@', '_lr'), kind, float(lr) if lr else None))
+    cases = [n for n, _, _ in specs]
+    spec_of = {n: (k, lr) for n, k, lr in specs}
     summary = json.loads((out / 'summary.json').read_text()) if (out / 'summary.json').exists() else {}
 
     # 1. train each adapter inside ComfyUI
@@ -125,14 +131,16 @@ def main():
         if dst.exists() and case in summary:
             print(f'### {case}: already trained')
             continue
-        algo, rank, lr = ('GCMP', 16, a.gcmp_lr) if case == 'gcmp' else ('LoRA', int(case[4:]), a.lora_lr)
+        kind, lr_override = spec_of[case]
+        algo, rank, lr = ('GCMP', 16, a.gcmp_lr) if kind == 'gcmp' else ('LoRA', int(kind[4:]), a.lora_lr)
+        lr = lr_override or lr
         prefix = f'loras/gcmp_test_{a.tag}_{case}'
         print(f'### training {case}: {algo} rank={rank} lr={lr} steps={a.steps}', flush=True)
         wf = train_workflow(train_model, a.dataset, algorithm=algo, steps=a.steps, learning_rate=lr, rank=rank,
                             prefix=prefix, bypass_mode=(algo == 'GCMP' or a.lora_bypass), offloading=a.offloading,
                             checkpoint_depth=a.checkpoint_depth)
         _, secs = comfy.run(wf)
-        files = sorted((cdir / 'output' / 'loras').glob(f'gcmp_test_{a.tag}_{case}_*.safetensors'),
+        files = sorted((cdir / 'output' / 'loras').glob(f'gcmp_test_{a.tag}_{case}_[0-9]*.safetensors'),
                        key=lambda f: f.stat().st_mtime)
         if not files:
             raise SystemExit(f'no saved adapter for {case} in {cdir}/output/loras')
@@ -156,7 +164,7 @@ def main():
             continue
         folder.mkdir(parents=True, exist_ok=True)
         adapter = None if case == 'base' else summary[case]['file']
-        kind = 'gcmp' if case == 'gcmp' else 'lora'
+        kind = 'gcmp' if case.startswith('gcmp') else 'lora'
         times = []
         for i, prompt in enumerate(prompts):
             for seed in seeds:

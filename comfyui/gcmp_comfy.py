@@ -212,8 +212,74 @@ class GCMPAdapter(WeightAdapterBase):
         return (delta(x, coef, base_out.shape[-1]) * (scale * getattr(self, 'multiplier', 1.0))).to(base_out.dtype)
 
 
+# ----------------------------------------------------------------------------- which layers to train
+# ComfyUI's Train LoRA node adapts every linear layer and every bias/norm in the model. For GCMP we
+# only adapt the projections inside the repeated transformer/UNet blocks (attention and MLP), and
+# leave the global layers alone: timestep/text embeddings, modulation (adaLN) layers, the input
+# patch layer and the output layer, plus all biases and norms. A full-rank change to those global
+# layers shifts every block at once; on Krea 2 that damaged the images, while the same GCMP on
+# the block projections is what matched LoRA on MOSS-Image.
+_SKIP_TOKENS = ('emb', 'norm', 'adaln', 'modulation')
+
+
+def is_gcmp_target(module_name, weight=None):
+    if weight is not None and weight.ndim != 2:
+        return False
+    toks = module_name.lower().split('.')
+    if toks and toks[0] == 'diffusion_model':
+        toks = toks[1:]
+    in_block = any(('block' in t or 'layer' in t) and i + 1 < len(toks) and toks[i + 1].isdigit()
+                   for i, t in enumerate(toks))
+    if not in_block:
+        return False
+    for t in toks:
+        if any(x in t for x in _SKIP_TOKENS) or t == 'mod' or t.startswith('mod_') or t.endswith('_mod'):
+            return False
+    return True
+
+
+_CURRENT_ALGORITHM = [None]
+
+
+def _patch_trainer():
+    """Make ComfyUI's Train LoRA node use GCMP only on block projections (see above)."""
+    try:
+        import comfy_extras.nodes_train as nt
+    except Exception as exc:  # older ComfyUI without the training node
+        log.info('GCMP: Train LoRA node not found (%s); loading still works', exc)
+        return
+    if getattr(nt, '_gcmp_patched', False):
+        return
+    orig_weight, orig_bias = nt._create_weight_adapter, nt._create_bias_adapter
+
+    def weight_adapter_(module, module_name, existing_weights, algorithm, lora_dtype, rank):
+        if algorithm == 'GCMP' and not is_gcmp_target(module_name, module.weight):
+            return _NoOpDiff(), {}
+        return orig_weight(module, module_name, existing_weights, algorithm, lora_dtype, rank)
+
+    def bias_adapter_(module, module_name, lora_dtype):
+        if _CURRENT_ALGORITHM[0] == 'GCMP':
+            return _NoOpDiff(), {}
+        return orig_bias(module, module_name, lora_dtype)
+
+    def with_algorithm(fn):
+        def wrapped(mp, existing_weights, algorithm, *args, **kwargs):
+            _CURRENT_ALGORITHM[0] = algorithm
+            try:
+                return fn(mp, existing_weights, algorithm, *args, **kwargs)
+            finally:
+                _CURRENT_ALGORITHM[0] = None
+        return wrapped
+
+    nt._create_weight_adapter, nt._create_bias_adapter = weight_adapter_, bias_adapter_
+    nt._setup_lora_adapters = with_algorithm(nt._setup_lora_adapters)
+    nt._setup_lora_adapters_bypass = with_algorithm(nt._setup_lora_adapters_bypass)
+    nt._gcmp_patched = True
+
+
 def register():
-    """Add GCMP to ComfyUI's adapter registry (idempotent)."""
+    """Add GCMP to ComfyUI's adapter registry and training node (idempotent)."""
     if GCMPAdapter not in weight_adapter.adapters:
         weight_adapter.adapters.append(GCMPAdapter)
     weight_adapter.adapter_maps['GCMP'] = GCMPAdapter
+    _patch_trainer()

@@ -61,7 +61,7 @@ coef = tr.gcmp_coef.detach().clone()
 d_ref = gc.delta(x, coef, O)
 check('adapter changes the output', rel(d_ref, x @ W.t()) > 1e-3, f'(relative size {rel(d_ref, x @ W.t()):.3f})')
 
-key = 'diffusion_model.blk.lin'
+key = 'diffusion_model.blocks.0.lin'
 pd = comfy.lora.load_lora({f'{key}.gcmp_coef': coef.cpu()}, {key: f'{key}.weight'})
 ad = pd.get(f'{key}.weight')
 check('loads through comfy.lora', isinstance(ad, gc.GCMPAdapter))
@@ -78,21 +78,22 @@ class Net(torch.nn.Module):
     def __init__(self):
         super().__init__()
         self.diffusion_model = torch.nn.Module()
-        self.diffusion_model.blk = Blk()
+        self.diffusion_model.blocks = torch.nn.ModuleList([Blk()])
+        self.diffusion_model.time_embed = comfy.ops.disable_weight_init.Linear(16, 32)  # global layer
 
 
 net = Net().to(dev)
 with torch.no_grad():
-    net.diffusion_model.blk.lin.weight.copy_(W)
-    net.diffusion_model.blk.lin.bias.zero_()
+    net.diffusion_model.blocks[0].lin.weight.copy_(W)
+    net.diffusion_model.blocks[0].lin.bias.zero_()
 mp = comfy.model_patcher.ModelPatcher(net, dev, dev)
 mp.add_patches(pd, 0.7)
 mp.patch_model()
-r = rel(net.diffusion_model.blk.lin(x), x @ W.t() + 0.7 * d_ref)
+r = rel(net.diffusion_model.blocks[0].lin(x), x @ W.t() + 0.7 * d_ref)
 check('merged by ModelPatcher (strength 0.7)', r < 1e-3, f'(rel diff {r:.1e})')
 mp.unpatch_model()
 del mp
-check('unpatch restores the base weights', rel(net.diffusion_model.blk.lin.weight, W) < 1e-6)
+check('unpatch restores the base weights', rel(net.diffusion_model.blocks[0].lin.weight, W) < 1e-6)
 r = rel(ad.h(x, x @ W.t()), d_ref)
 check('bypass mode', r < 1e-3, f'(rel diff {r:.1e})')
 
@@ -115,8 +116,11 @@ class MockPatcher:
 for bypass in (False, True):
     setup = _setup_lora_adapters_bypass if bypass else _setup_lora_adapters
     lsd = setup(MockPatcher(Net().to(dev)), {}, 'GCMP', torch.float32, 8)[0]
-    check(f'Train LoRA node setup ({"bypass" if bypass else "normal"} mode)',
-          f'{key}.gcmp_coef' in lsd and not any('conv' in k and 'gcmp' in k for k in lsd), str(sorted(lsd)))
+    check(f'Train LoRA node setup ({"bypass" if bypass else "normal"} mode): GCMP only on block projections',
+          sorted(lsd) == [f'{key}.gcmp_coef'], str(sorted(lsd)))
+    lora_sd = setup(MockPatcher(Net().to(dev)), {}, 'LoRA', torch.float32, 8)[0]
+    check('LoRA keeps ComfyUI defaults (all layers, biases)',
+          any('time_embed' in k for k in lora_sd) and any(k.endswith('.diff_b') for k in lora_sd))
 
 lsd[f'{key}.gcmp_coef'].data.copy_(coef)
 with tempfile.TemporaryDirectory() as d:

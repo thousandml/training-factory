@@ -17,7 +17,7 @@
 #   KREA_TE=qwen3vl_4b_fp8_scaled.safetensors bash comfyui/run_comfyui_test.sh
 #
 # Options (env): MODEL, COMFY, OUT, CKPT_REPO/CKPT (SDXL), KREA_REPO/KREA_RAW/KREA_TURBO/KREA_TE,
-# STEPS (400), CASES, GCMP_LR (1e-4), LORA_LR (5e-4, ComfyUI's default), SEEDS, PORT,
+# STEPS (400), CASES (e.g. gcmp,gcmp@5e-5,lora16,lora32), GCMP_LR (1e-4), LORA_LR (5e-4, ComfyUI's default), SEEDS, PORT,
 # TRAIN_SIZE (training image size, default 1024), OFFLOAD=1 (offload weights to CPU while training).
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -105,6 +105,6 @@ python "$REPO/comfyui/run_comfyui_test.py" --comfy_dir "$COMFY" --url "http://12
   || { echo "### test failed; last lines of $OUT/comfyui.log:"; tail -40 "$OUT/comfyui.log"; exit 1; }
 
 cols=(base="$OUT/base")
-for c in $(echo "${CASES:-gcmp,lora16,lora32}" | tr ',' ' '); do cols+=("$c=$OUT/$c"); done
+for c in $(echo "${CASES:-gcmp,lora16,lora32}" | tr ',' ' '); do c=${c//@/_lr}; cols+=("$c=$OUT/$c"); done
 python "$REPO/training/diffusion/make_grid.py" --out "$OUT/compare.jpg" "${cols[@]}"
 echo "done: $OUT/summary.md, $OUT/compare.jpg"

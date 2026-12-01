@@ -76,7 +76,7 @@ def main():
         prefix = f'loras/gcmp_from_{stem}'
         _, secs = comfy.run(train_workflow(model, ds_name, algorithm='GCMP', steps=a.steps,
                                            learning_rate=a.lr, prefix=prefix, bypass_mode=True))
-        files = sorted((cdir / 'output' / 'loras').glob(f'gcmp_from_{stem}_*.safetensors'),
+        files = sorted((cdir / 'output' / 'loras').glob(f'gcmp_from_{stem}_[0-9]*.safetensors'),
                        key=lambda f: f.stat().st_mtime)
         dst = cdir / 'models' / 'loras' / f'{stem}_gcmp.safetensors'
         shutil.copy(files[-1], dst)
