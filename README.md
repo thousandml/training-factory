@@ -558,8 +558,8 @@ cd ComfyUI/custom_nodes && git clone https://github.com/thousandml/training-fact
 - **Convert your LoRAs:** `comfyui/lora_to_gcmp.py` makes a GCMP adapter from a LoRA without its
   training data.
 
-Setup, workflows (including Krea 2: train on RAW, generate with Turbo) and one-command GPU tests for
-SDXL and Krea 2: [comfyui/README.md](comfyui/README.md).
+Setup, workflows and one-command GPU tests for SDXL, Krea 2 (train on RAW, generate with Turbo),
+MOSS-Image and MiniMax H3 Image: [comfyui/README.md](comfyui/README.md).
 Currently Linux x86-64 with Python 3.12.
 
 ## Image models (preview): MOSS-Image

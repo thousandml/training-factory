@@ -87,6 +87,8 @@ def main():
     p.add_argument('--clip_type', default=None)
     p.add_argument('--vae', default=None)
     p.add_argument('--weight_dtype', default='default')
+    p.add_argument('--conditioning', default=None, help='minimax_h3_image for MiniMax H3 Image')
+    p.add_argument('--latent_node', default=None, help='e.g. EmptyFlux2LatentImage (MOSS-Image)')
     p.add_argument('--sampler', default='euler')
     p.add_argument('--scheduler', default='normal')
     p.add_argument('--lora_bypass', action='store_true', help='train LoRA in bypass mode too (quantized models)')
@@ -109,6 +111,10 @@ def main():
     comfy, cdir, out = Comfy(a.url), Path(a.comfy_dir), Path(a.out)
     if a.unet:
         split = {'clip': a.clip, 'clip_type': a.clip_type, 'vae': a.vae, 'weight_dtype': a.weight_dtype}
+        if a.conditioning:
+            split['conditioning'] = a.conditioning
+        if a.latent_node:
+            split['latent_node'] = a.latent_node
         train_model, gen_model = dict(split, unet=a.unet), dict(split, unet=a.gen_unet or a.unet)
     else:
         train_model = gen_model = a.ckpt

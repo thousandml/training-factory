@@ -1,0 +1,109 @@
+{
+  "1": {
+    "class_type": "UNETLoader",
+    "inputs": {
+      "unet_name": "moss_image_base_int8_convrot.safetensors",
+      "weight_dtype": "default"
+    }
+  },
+  "1c": {
+    "class_type": "CLIPLoader",
+    "inputs": {
+      "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+      "type": "moss_image",
+      "device": "default"
+    }
+  },
+  "1v": {
+    "class_type": "VAELoader",
+    "inputs": {
+      "vae_name": "flux2-vae_small.safetensors"
+    }
+  },
+  "2": {
+    "class_type": "LoadImageTextDataSetFromFolder",
+    "inputs": {
+      "folder": "my_dataset"
+    }
+  },
+  "3": {
+    "class_type": "MakeTrainingDataset",
+    "inputs": {
+      "images": [
+        "2",
+        0
+      ],
+      "texts": [
+        "2",
+        1
+      ],
+      "vae": [
+        "1v",
+        0
+      ],
+      "clip": [
+        "1c",
+        0
+      ]
+    }
+  },
+  "4": {
+    "class_type": "TrainLoraNode",
+    "inputs": {
+      "model": [
+        "1",
+        0
+      ],
+      "latents": [
+        "3",
+        0
+      ],
+      "positive": [
+        "3",
+        1
+      ],
+      "batch_size": 1,
+      "grad_accumulation_steps": 1,
+      "steps": 400,
+      "learning_rate": 0.0001,
+      "rank": 16,
+      "optimizer": "AdamW",
+      "loss_function": "MSE",
+      "seed": 0,
+      "training_dtype": "bf16",
+      "lora_dtype": "fp32",
+      "quantized_backward": false,
+      "algorithm": "GCMP",
+      "gradient_checkpointing": true,
+      "checkpoint_depth": 2,
+      "offloading": false,
+      "existing_lora": "[None]",
+      "bucket_mode": false,
+      "bypass_mode": true
+    }
+  },
+  "5": {
+    "class_type": "SaveLoRA",
+    "inputs": {
+      "lora": [
+        "4",
+        0
+      ],
+      "prefix": "loras/my_gcmp_moss",
+      "steps": [
+        "4",
+        2
+      ]
+    }
+  },
+  "6": {
+    "class_type": "LossGraphNode",
+    "inputs": {
+      "loss": [
+        "4",
+        1
+      ],
+      "filename_prefix": "loras/my_gcmp_moss_loss"
+    }
+  }
+}

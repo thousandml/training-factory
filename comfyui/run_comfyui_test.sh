@@ -3,6 +3,9 @@
 #
 #   bash comfyui/run_comfyui_test.sh                 # SDXL base 1.0
 #   MODEL=krea2 bash comfyui/run_comfyui_test.sh     # Krea 2: train on RAW, generate with Turbo
+#   MODEL=moss bash comfyui/run_comfyui_test.sh      # MOSS-Image base (int8, from Comfy-Org/MOSS-Image)
+#   MODEL=h3 bash comfyui/run_comfyui_test.sh        # MiniMax H3 Image (needs MiniMax's license for
+#                                                    #   the US/EU/UK/Korea; 80 GB GPU recommended)
 #
 # 1. installs ComfyUI in $COMFY (default /workspace/ComfyUI) without changing torch, and links this
 #    repo into ComfyUI/custom_nodes,
@@ -62,9 +65,29 @@ case $MODEL in
                 --vae qwen_image_vae.safetensors --gen_steps 8 --cfg 1 --sampler euler --scheduler simple
                 --tag krea2)
     if [[ $KREA_RAW == *fp8* || $KREA_RAW == *int8* ]]; then MODEL_ARGS+=(--lora_bypass); fi ;;
-  *) echo "unknown MODEL=$MODEL (use sdxl or krea2)"; exit 1 ;;
+  h3)
+    # MiniMax H3 Image, files and settings from ComfyUI's template: int8 weights (needs torch cu130),
+    # its own conditioning node, 2048x2048, 6 steps, CFG 1, euler, simple. int8 weights are
+    # quantized, so every adapter trains in bypass mode.
+    H3_UNET=${H3_UNET:-minimax_h3_image_pruned_int8_convrot.safetensors}
+    H3_TE=${H3_TE:-qwen3vl_32b_minimax_h3_int8_convrot.safetensors}
+    fetch "${H3_REPO:-Comfy-Org/MiniMax-H3-Image}" "$H3_UNET" diffusion_models
+    fetch "${H3_REPO:-Comfy-Org/MiniMax-H3-Image}" minimax_h3_image_vae_fp16.safetensors vae
+    fetch "${H3_TE_REPO:-Comfy-Org/MiniMax-H3}" "$H3_TE" text_encoders
+    MODEL_ARGS=(--unet "$H3_UNET" --clip "$H3_TE" --clip_type minimax --vae minimax_h3_image_vae_fp16.safetensors
+                --conditioning minimax_h3_image --size "${GEN_SIZE:-2048}" --gen_steps 6 --cfg 1
+                --sampler euler --scheduler simple --lora_bypass --tag h3) ;;
+  moss)
+    # MOSS-Image base, files and settings from ComfyUI's template: 25 steps, CFG 2.5, er_sde, simple
+    fetch Comfy-Org/MOSS-Image "${MOSS_UNET:-moss_image_base_int8_convrot.safetensors}" diffusion_models
+    fetch Comfy-Org/MOSS-Image "${MOSS_TE:-qwen3.5_9b_int8_convrot.safetensors}" text_encoders
+    fetch Comfy-Org/MOSS-Image flux2-vae_small.safetensors vae
+    MODEL_ARGS=(--unet "${MOSS_UNET:-moss_image_base_int8_convrot.safetensors}" --clip "${MOSS_TE:-qwen3.5_9b_int8_convrot.safetensors}"
+                --clip_type moss_image --vae flux2-vae_small.safetensors --latent_node EmptyFlux2LatentImage
+                --gen_steps 25 --cfg 2.5 --sampler er_sde --scheduler simple --lora_bypass --tag moss) ;;
+  *) echo "unknown MODEL=$MODEL (use sdxl, krea2, moss or h3)"; exit 1 ;;
 esac
-TRAIN_SIZE=${TRAIN_SIZE:-1024}
+TRAIN_SIZE=${TRAIN_SIZE:-1024}   # H3 Image is tuned for 2048x2048; 1024 keeps training affordable
 DS_NAME=gcmp_dog_$TRAIN_SIZE
 DS=$COMFY/input/$DS_NAME
 if [[ ! -d $DS ]]; then

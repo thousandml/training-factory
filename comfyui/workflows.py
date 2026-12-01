@@ -60,7 +60,9 @@ def generate_workflow(model, prompt, seed=0, adapter=None, adapter_type='gcmp', 
                       negative='', width=1024, height=1024, steps=30, cfg=7.0, prefix='gcmp/out',
                       sampler='euler', scheduler='normal', mode='merge'):
     """Generate one image, optionally with a GCMP adapter (or a LoRA, for comparison).
-    model: checkpoint file name, or a dict of split files (see loader_nodes)."""
+    model: checkpoint file name, or a dict of split files (see loader_nodes); for MiniMax H3 Image
+    add 'conditioning': 'minimax_h3_image'."""
+    model_spec = model
     wf, model, clip, vae = loader_nodes(model)
     if adapter and adapter_type == 'gcmp':
         wf['2'] = {'class_type': 'GCMPLoader', 'inputs': {'model': model, 'adapter_name': adapter,
@@ -70,12 +72,27 @@ def generate_workflow(model, prompt, seed=0, adapter=None, adapter_type='gcmp', 
         wf['2'] = {'class_type': 'LoraLoaderModelOnly', 'inputs': {'model': model, 'lora_name': adapter,
                                                                     'strength_model': strength}}
         model = ['2', 0]
+    if isinstance(model_spec, dict) and model_spec.get('conditioning') == 'minimax_h3_image':
+        # MiniMax H3 Image: its own conditioning node makes the prompt conditioning and the latent;
+        # the negative is zeroed (CFG 1), as in ComfyUI's template
+        wf.update({
+            '3': {'class_type': 'MiniMaxH3ImageConditioning',
+                  'inputs': {'clip': clip, 'prompt': prompt, 'width': width, 'height': height}},
+            '4': {'class_type': 'ConditioningZeroOut', 'inputs': {'conditioning': ['3', 0]}},
+        })
+        latent = ['3', 1]
+    else:
+        wf.update({
+            '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': prompt, 'clip': clip}},
+            '4': {'class_type': 'CLIPTextEncode', 'inputs': {'text': negative, 'clip': clip}},
+            '5': {'class_type': (model_spec.get('latent_node', 'EmptyLatentImage') if isinstance(model_spec, dict)
+                                 else 'EmptyLatentImage'),
+                  'inputs': {'width': width, 'height': height, 'batch_size': 1}},
+        })
+        latent = ['5', 0]
     wf.update({
-        '3': {'class_type': 'CLIPTextEncode', 'inputs': {'text': prompt, 'clip': clip}},
-        '4': {'class_type': 'CLIPTextEncode', 'inputs': {'text': negative, 'clip': clip}},
-        '5': {'class_type': 'EmptyLatentImage', 'inputs': {'width': width, 'height': height, 'batch_size': 1}},
         '6': {'class_type': 'KSampler', 'inputs': {
-            'model': model, 'positive': ['3', 0], 'negative': ['4', 0], 'latent_image': ['5', 0],
+            'model': model, 'positive': ['3', 0], 'negative': ['4', 0], 'latent_image': latent,
             'seed': seed, 'steps': steps, 'cfg': cfg, 'sampler_name': sampler, 'scheduler': scheduler,
             'denoise': 1.0}},
         '7': {'class_type': 'VAEDecode', 'inputs': {'samples': ['6', 0], 'vae': vae}},
@@ -101,4 +118,20 @@ if __name__ == '__main__':
     (out / 'generate_gcmp_krea2_turbo.json').write_text(json.dumps(
         generate_workflow(krea_turbo, 'a photo of sks dog on a beach at sunset', adapter='my_gcmp_krea2.safetensors',
                           steps=8, cfg=1.0, scheduler='simple', prefix='gcmp/krea2'), indent=2) + '\n')
+    h3 = {'unet': 'minimax_h3_image_pruned_int8_convrot.safetensors',
+          'clip': 'qwen3vl_32b_minimax_h3_int8_convrot.safetensors', 'clip_type': 'minimax',
+          'vae': 'minimax_h3_image_vae_fp16.safetensors', 'conditioning': 'minimax_h3_image'}
+    (out / 'train_gcmp_minimax_h3_image.json').write_text(json.dumps(
+        train_workflow(h3, 'my_dataset', prefix='loras/my_gcmp_h3', bypass_mode=True), indent=2) + '\n')
+    (out / 'generate_gcmp_minimax_h3_image.json').write_text(json.dumps(
+        generate_workflow(h3, 'a photo of sks dog on a beach at sunset', adapter='my_gcmp_h3.safetensors',
+                          width=2048, height=2048, steps=6, cfg=1.0, scheduler='simple', prefix='gcmp/h3'),
+        indent=2) + '\n')
+    moss = {'unet': 'moss_image_base_int8_convrot.safetensors', 'clip': 'qwen3.5_9b_int8_convrot.safetensors',
+            'clip_type': 'moss_image', 'vae': 'flux2-vae_small.safetensors', 'latent_node': 'EmptyFlux2LatentImage'}
+    (out / 'train_gcmp_moss_image.json').write_text(json.dumps(
+        train_workflow(moss, 'my_dataset', prefix='loras/my_gcmp_moss'), indent=2) + '\n')
+    (out / 'generate_gcmp_moss_image.json').write_text(json.dumps(
+        generate_workflow(moss, 'a photo of sks dog on a beach at sunset', adapter='my_gcmp_moss.safetensors',
+                          steps=25, cfg=2.5, sampler='er_sde', scheduler='simple', prefix='gcmp/moss'), indent=2) + '\n')
     print('wrote', sorted(p.name for p in out.glob('*.json')))

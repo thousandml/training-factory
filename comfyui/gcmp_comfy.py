@@ -233,11 +233,13 @@ def is_gcmp_target(module_name, weight=None):
     toks = module_name.lower().split('.')
     if toks and toks[0] == 'diffusion_model':
         toks = toks[1:]
-    in_block = any(('block' in t or 'layer' in t) and i + 1 < len(toks) and toks[i + 1].isdigit()
-                   for i, t in enumerate(toks))
-    if not in_block:
+    idx = [i + 1 for i, t in enumerate(toks)
+           if ('block' in t or 'layer' in t) and not any(x in t for x in _SKIP_TOKENS)
+           and i + 1 < len(toks) and toks[i + 1].isdigit()]
+    if not idx:
         return False
-    for t in toks:
+    # only the part inside the block decides (a container like text_embedder.blocks.N is fine)
+    for t in toks[idx[-1] + 1:]:
         if any(x in t for x in _SKIP_TOKENS) or t == 'mod' or t.startswith('mod_') or t.endswith('_mod'):
             return False
     return True

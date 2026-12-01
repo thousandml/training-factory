@@ -32,7 +32,8 @@ training and bypass mode (merged generation runs at base speed either way).
 
 1. Put your images in `ComfyUI/input/<folder>`, each with a same-name `.txt` caption.
 2. Load `comfyui/workflows/train_gcmp.json` (drag it onto the canvas), pick your checkpoint and
-   folder, and run (`train_gcmp_krea2_raw.json` for Krea 2). For Flux, Wan, Qwen-Image and similar, swap the checkpoint loader for your
+   folder, and run (`train_gcmp_krea2_raw.json`, `train_gcmp_moss_image.json` and
+   `train_gcmp_minimax_h3_image.json` for those models). For Flux, Wan, Qwen-Image and similar, swap the checkpoint loader for your
    usual model/CLIP/VAE loaders; the training part is the same.
 3. The adapter is saved to `ComfyUI/output/loras/`. Move it to `ComfyUI/models/loras/`.
 
@@ -99,11 +100,34 @@ python comfyui/lora_to_gcmp.py --comfy_dir ~/ComfyUI --unet krea2_turbo_bf16.saf
 (This generates the teaching images and trains on the same model. Use `--unet` RAW for both if you
 prefer to train on RAW, with RAW's sampling settings.)
 
+## MOSS-Image
+
+ComfyUI supports MOSS-Image natively. `workflows/train_gcmp_moss_image.json` and
+`generate_gcmp_moss_image.json` use the files from
+[Comfy-Org/MOSS-Image](https://huggingface.co/Comfy-Org/MOSS-Image) (base model, int8): CLIPLoader type
+`moss_image`, the Flux 2 small VAE and `EmptyFlux2LatentImage`; 25 steps, CFG 2.5, `er_sde`, simple,
+as in ComfyUI's template. The int8 weights are quantized, so train in bypass mode.
+
+## MiniMax H3 Image
+
+ComfyUI supports MiniMax H3 Image natively. It uses its own **MiniMax H3 Image Conditioning** node
+(prompt + size, which also makes the latent) instead of CLIPTextEncode + EmptyLatentImage;
+`workflows/train_gcmp_minimax_h3_image.json` and `generate_gcmp_minimax_h3_image.json` follow
+ComfyUI's template: int8 model from Comfy-Org/MiniMax-H3-Image, the 32B Qwen3-VL text encoder
+(CLIPLoader type `minimax`), 2048×2048, 6 steps, CFG 1, euler, simple. Train in bypass mode
+(int8 weights). An 80 GB GPU is recommended.
+
+License: the MiniMax H3 licenses exclude the US, EU, UK and South Korea unless MiniMax approves
+your request, and they forbid training other models on H3's outputs. Training GCMP on your own
+images is fine; `lora_to_gcmp.py` refuses H3 because it trains on images the model generates.
+
 ## Test on a GPU
 
 ```bash
 bash comfyui/run_comfyui_test.sh                  # SDXL base 1.0
 MODEL=krea2 bash comfyui/run_comfyui_test.sh      # Krea 2: train on RAW, generate with Turbo
+MODEL=moss bash comfyui/run_comfyui_test.sh       # MOSS-Image base
+MODEL=h3 bash comfyui/run_comfyui_test.sh         # MiniMax H3 Image (2048x2048 generation)
 ```
 
 This installs ComfyUI (keeping your torch), downloads the model files and the DreamBooth corgi

@@ -51,6 +51,9 @@ def main():
     if not (a.ckpt or a.unet):
         p.error('give --ckpt, or --unet with --clip, --clip_type and --vae')
     model = a.ckpt or {'unet': a.unet, 'clip': a.clip, 'clip_type': a.clip_type, 'vae': a.vae}
+    if 'minimax' in str(a.ckpt or a.unet).lower():
+        p.error('MiniMax H3 licenses forbid training other models on H3 outputs, and this converter trains '
+                'GCMP on images the LoRA generates. Train GCMP on your own images instead.')
     prompts = [ln.strip() for ln in Path(a.prompts).read_text().splitlines() if ln.strip() and not ln.startswith('#')]
     seeds = [int(s) for s in a.seeds.split(',')]
     for lora in a.lora:
