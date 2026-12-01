@@ -127,15 +127,111 @@ def _cast_safetensors(path, dtype):
     save_file(tensors, str(path), metadata=meta)
 
 
-def load_gcmp(dit, adapter_dir):
-    """Attach GCMP with the adapter's own scale and scope, then load its coefficients."""
+def _adapter_scope(adapter_dir):
     import json
-    import gcmp
     cfg = json.loads((Path(adapter_dir) / 'adapter_config.json').read_text())
-    names = list(cfg['modules'])
-    scope = 'all' if any(n.startswith('text_embedder.') for n in names) else 'blocks'
+    return cfg, ('all' if any(n.startswith('text_embedder.') for n in cfg['modules']) else 'blocks')
+
+
+def _coefs(module):
+    return [p for n, p in module.named_parameters() if n.endswith('gcmp_coef')]
+
+
+def load_gcmp(dit, adapter_dir, strength=1.0):
+    """Attach GCMP with the adapter's own scale and scope, then load its coefficients.
+    strength scales the adapter's effect (the update is linear in its coefficients)."""
+    import gcmp
+    cfg, scope = _adapter_scope(adapter_dir)
     attach_gcmp(dit, scale=float(cfg.get('scale', 1.0)), scope=scope)
-    return gcmp.load_adapter(dit, adapter_dir)
+    out = gcmp.load_adapter(dit, adapter_dir)
+    if strength != 1.0:
+        with torch.no_grad():
+            for p in _coefs(dit):
+                p.mul_(strength)
+    return out
+
+
+# ----------------------------------------------------------------------------- merging
+# A GCMP layer computes base(x) + delta(x), and delta is linear in x. Probing it with
+# identity rows gives the dense weight change, which can be added to the base weight.
+# After merging, the model is a plain MOSS-Image DiT: same speed and memory as the base.
+
+class _ZeroBase:
+    """Temporarily replace a base Linear's weight and bias with zeros (in `dtype`), so the
+    wrapped layer returns only its adapter delta. Restores the original tensors on exit."""
+    def __init__(self, base, dtype):
+        self.base, self.dtype = base, dtype
+
+    def __enter__(self):
+        b = self.base
+        self.w, self.bias = b.weight.data, (b.bias.data if b.bias is not None else None)
+        b.weight.data = torch.zeros(self.w.shape, device=self.w.device, dtype=self.dtype)
+        if self.bias is not None:
+            b.bias.data = torch.zeros(self.bias.shape, device=self.bias.device, dtype=self.dtype)
+        return self
+
+    def __exit__(self, *exc):
+        self.base.weight.data = self.w
+        if self.bias is not None:
+            self.base.bias.data = self.bias
+
+
+def _delta_fn(module, base):
+    """Return f(x) -> adapter delta for x[n, in], computed in fp32 when the kernels allow it."""
+    dev = base.weight.device
+
+    def run(x, dtype):
+        with _ZeroBase(base, dtype):
+            return module(x.to(dtype)).float()
+
+    probe = torch.zeros(2, base.in_features, device=dev)
+    try:
+        run(probe, torch.float32)
+        return lambda x: run(x, torch.float32)
+    except RuntimeError:  # kernels without fp32 support: use the model dtype
+        dt = base.weight.dtype
+        return lambda x: run(x, dt)
+
+
+@torch.no_grad()
+def delta_weight(module, base, chunk=2048):
+    """Dense fp32 weight change [out, in] that a GCMP-wrapped Linear adds to `base`."""
+    f = _delta_fn(module, base)
+    n, dev = base.in_features, base.weight.device
+    D = torch.empty(base.out_features, n, device=dev, dtype=torch.float32)
+    for s in range(0, n, chunk):
+        e = min(n, s + chunk)
+        eye = torch.zeros(e - s, n, device=dev)
+        eye[torch.arange(e - s), torch.arange(s, e)] = 1.0
+        D[:, s:e] = f(eye).t()
+    return D
+
+
+def _set_module(root, name, module):
+    parent_name, _, attr = name.rpartition('.')
+    setattr(root.get_submodule(parent_name) if parent_name else root, attr, module)
+
+
+@torch.no_grad()
+def merge_gcmp(dit, adapter_dir, strength=1.0):
+    """Fold a GCMP adapter into the DiT weights and remove the wrappers.
+
+    Stacks: call again with another adapter. Undo: call again with -strength (small bf16
+    rounding), or reload the base weights. Returns the number of merged layers."""
+    import time
+    t0 = time.time()
+    cfg, scope = _adapter_scope(adapter_dir)
+    bases = {n: dit.get_submodule(n) for n in lora_target_names(dit, scope)}
+    load_gcmp(dit, adapter_dir, strength=strength)
+    for name, base in bases.items():
+        wrapped = dit.get_submodule(name)
+        D = delta_weight(wrapped, base)
+        base.weight.copy_((base.weight.float() + D).to(base.weight.dtype))
+        _set_module(dit, name, base)
+        del D
+    dit.requires_grad_(False)
+    print(f'GCMP: merged {len(bases)} layers from {adapter_dir} (strength {strength}) in {time.time() - t0:.1f}s')
+    return len(bases)
 
 
 def file_size_mb(path):

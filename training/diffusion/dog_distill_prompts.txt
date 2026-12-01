@@ -1,0 +1,26 @@
+# Teacher prompts for distilling the "sks dog" LoRA into GCMP (none of these are in dog_prompts.txt).
+# A mix of trigger prompts and plain prompts, so GCMP learns both what the LoRA adds and what it leaves alone.
+a photo of sks dog lying on a wooden floor
+a photo of sks dog in a snowy forest
+a close-up photo of sks dog's face
+a photo of sks dog sitting in a park on green grass
+a photo of sks dog on a city street at night
+a photo of sks dog sleeping on a white bed
+a photo of sks dog jumping to catch a ball
+a photo of sks dog wearing a red scarf
+a photo of sks dog next to a vase of flowers
+a photo of sks dog in a kitchen
+a photo of sks dog on a mountain trail
+a photo of sks dog in the back seat of a car
+an oil painting of sks dog
+a pencil sketch of sks dog
+a cartoon illustration of sks dog
+a photo of sks dog wearing sunglasses on a boat
+a photo of sks dog in autumn leaves
+a photo of sks dog with a birthday hat
+a photo of a golden retriever in a park
+a photo of a black cat on a windowsill
+a photo of a red sports car on a road
+a photo of a bowl of ramen
+a photo of a lighthouse by the sea
+a watercolor painting of a mountain lake

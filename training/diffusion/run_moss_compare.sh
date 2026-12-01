@@ -6,6 +6,8 @@
 # DATA must contain metadata.csv (columns: image, prompt) and the images.
 # Optional: EVAL=data/myeval (held-out images + metadata.csv), PROMPTS=prompts.txt,
 # EPOCHS, LR, OUT, CASES ("gcmp lora16 lora32"), GRID_ROWS, and any extra training flags in EXTRA.
+# GCMP samples are generated merged into the weights (MERGE=1, default): same images, base speed.
+# MERGE=0 keeps GCMP as separate layers.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -56,7 +58,7 @@ fi
 cols=(base="$OUT/samples/base")
 for c in $CASES; do
   last=$(python -c "import json;print(json.load(open('$OUT/$c/train_summary.json'))['final_adapter'])")
-  if [[ $c == gcmp ]]; then flag=(--gcmp "$last"); else flag=(--lora "$last"); fi
+  if [[ $c == gcmp ]]; then flag=(--gcmp "$last"); [[ ${MERGE:-1} == 1 ]] && flag+=(--merge); else flag=(--lora "$last"); fi
   if [[ ! -f $OUT/samples/$c/timing.json ]]; then
     python training/diffusion/generate_moss_image.py --prompts "$PROMPTS" --seeds "$SEEDS" \
         --out "$OUT/samples/$c" "${flag[@]}"

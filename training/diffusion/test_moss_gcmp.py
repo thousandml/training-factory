@@ -62,4 +62,23 @@ from peft import LoraConfig, inject_adapter_in_model
 m = inject_adapter_in_model(LoraConfig(r=4, lora_alpha=4, target_modules=lt), tiny())
 assert sum('lora_A' in n for n, _ in m.named_parameters()) == exp
 print('lora targets ok:', len(lt))
+
+# 6. merging into the weights gives the same model as separate layers, with plain Linear layers left
+rel = lambda a, b: float((a.detach() - b.detach()).norm() / b.detach().norm())
+base_out = run(tiny()).detach()
+with tempfile.TemporaryDirectory() as d:
+    moss_gcmp.save_gcmp(dit, d, 'tiny')
+    layers = tiny(); moss_gcmp.load_gcmp(layers, d); want = run(layers).detach()
+    merged = tiny(); n = moss_gcmp.merge_gcmp(merged, d); got = run(merged).detach()
+    assert n == exp and not list(merged.parameters())[0].requires_grad
+    assert not any(n.endswith('gcmp_coef') for n, _ in merged.named_parameters()), 'adapter layers must be gone after merge'
+    assert rel(got, want) < 1e-3, rel(got, want)
+    print('merge ok: merged vs separate layers rel diff', f'{rel(got, want):.1e}')
+    # 7. strength: 0.5 merged == 0.5 as layers, and undo returns to the base model
+    h1 = tiny(); moss_gcmp.load_gcmp(h1, d, strength=0.5)
+    h2 = tiny(); moss_gcmp.merge_gcmp(h2, d, strength=0.5)
+    assert rel(run(h2), run(h1)) < 1e-3
+    moss_gcmp.merge_gcmp(merged, d, strength=-1.0)
+    assert rel(run(merged), base_out) < 1e-3, rel(run(merged), base_out)
+    print('strength and undo ok')
 print('ALL OK')

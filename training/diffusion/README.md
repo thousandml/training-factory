@@ -115,6 +115,51 @@ prompts and seeds with each adapter and with no adapter, and writes:
 - `compare.md`: size, load time and speed
 - `summary.md`: parameters, size, step time, peak memory and validation loss
 
+## Merge, strength and stacking
+
+GCMP can be folded into the model weights before generating. The merged model is a plain
+MOSS-Image DiT, so it runs at base speed with no extra VRAM, and the images match GCMP as
+separate layers.
+
+```bash
+# one adapter, merged
+python training/diffusion/generate_moss_image.py --prompts p.txt --out out --merge --gcmp adapters/dog
+# strength and stacking (strength after the colon)
+python training/diffusion/generate_moss_image.py --prompts p.txt --out out --merge \
+    --gcmp adapters/style:0.7 adapters/character:1.0
+```
+
+In Python: `moss_gcmp.merge_gcmp(pipe.dit, adapter_dir, strength=0.8)`. Calling it again with
+`-0.8` undoes it. `run_moss_compare.sh` generates GCMP samples merged by default (`MERGE=0`
+keeps separate layers).
+
+## Disk, VRAM and speed benchmark
+
+```bash
+bash training/diffusion/run_adapter_benchmark.sh    # uses the adapters in runs/moss_compare
+```
+
+Generates the same prompts with base, LoRA r=16 and r=32, GCMP as layers, GCMP merged and
+GCMP merged at 0.7. `benchmark.md` reports, for each: file size, size of 100 adapters,
+extra VRAM while generating, load or merge time, seconds per image and peak VRAM.
+`merged_vs_layers.md` checks that merged GCMP produces the same images.
+
+## Convert an existing LoRA to GCMP
+
+```bash
+LORA=path/to/lora.safetensors TEACH_PROMPTS=my_prompts.txt TEST_PROMPTS=my_test_prompts.txt \
+  bash training/diffusion/run_lora_to_gcmp.sh
+```
+
+A LoRA and a GCMP adapter reach the same result with different weights, so a LoRA can't be
+converted by copying its numbers (we tested this; a direct weight fit keeps about 1% of the
+LoRA's change). The conversion copies behaviour instead: the LoRA generates images for
+`TEACH_PROMPTS` (its trigger in many scenes and styles, plus a few plain prompts), and GCMP
+is trained on them. No original training data is needed. Then both generate `TEST_PROMPTS`,
+which were not used for the conversion, and `fidelity.md` reports how close the GCMP images
+are to the LoRA images, with the base model as the scale. The same approach works for a
+fine-tuned checkpoint as the teacher.
+
 ## Multi-concept test (do subjects blend?)
 
 Several subjects trained into ONE adapter, each with its own trigger. The default set from
