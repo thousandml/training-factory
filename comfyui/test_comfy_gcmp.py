@@ -34,9 +34,18 @@ import comfy.ops  # noqa: E402
 import comfy.utils  # noqa: E402
 import comfy.weight_adapter as wa  # noqa: E402
 import safetensors.torch as st  # noqa: E402
+# Load the trainer the way the ComfyUI server does (by file path, module name = the path), so we
+# check that GCMP patches the copy the server actually uses.
+import importlib.util  # noqa: E402
+_tp = os.path.join(a.comfy_dir, 'comfy_extras', 'nodes_train.py')
+_spec = importlib.util.spec_from_file_location(os.path.splitext(_tp)[0], _tp)
+server_trainer = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = server_trainer
+_spec.loader.exec_module(server_trainer)
 import comfyui.nodes  # noqa: E402,F401  (registers GCMP)
 from comfyui import gcmp_comfy as gc  # noqa: E402
-from comfy_extras.nodes_train import _setup_lora_adapters, _setup_lora_adapters_bypass  # noqa: E402
+_setup_lora_adapters = server_trainer._setup_lora_adapters  # the server's (patched) trainer
+_setup_lora_adapters_bypass = server_trainer._setup_lora_adapters_bypass
 
 dev = torch.device('cpu' if use_cpu else 'cuda')
 rel = lambda x, y: float((x.detach().float() - y.detach().float()).norm() / y.detach().float().norm())  # noqa: E731
@@ -50,6 +59,7 @@ def check(name, cond, info=''):
 
 
 check('GCMP registered', 'GCMP' in wa.adapter_maps and gc.GCMPAdapter in wa.adapters)
+check("Train LoRA node patched in the copy ComfyUI's server loads", getattr(server_trainer, '_gcmp_patched', False))
 gc.gcmp_module()
 torch.manual_seed(0)
 O, I = 320, 640

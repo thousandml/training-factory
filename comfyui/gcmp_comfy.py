@@ -248,13 +248,31 @@ def is_gcmp_target(module_name, weight=None):
 _CURRENT_ALGORITHM = [None]
 
 
+def _trainer_modules():
+    """Every loaded copy of ComfyUI's training module. ComfyUI loads its built-in nodes by file path
+    (module name = the path), so the module the server uses is not 'comfy_extras.nodes_train'."""
+    found = [m for m in list(sys.modules.values())
+             if getattr(m, '__file__', None) and os.path.normpath(m.__file__).endswith(
+                 os.path.join('comfy_extras', 'nodes_train.py')) and hasattr(m, '_setup_lora_adapters')]
+    if not found:
+        try:
+            import comfy_extras.nodes_train as nt
+            found = [nt]
+        except Exception as exc:  # older ComfyUI without the training node
+            log.info('GCMP: Train LoRA node not found (%s); loading still works', exc)
+    return found
+
+
 def _patch_trainer():
     """Make ComfyUI's Train LoRA node use GCMP only on block projections (see above)."""
-    try:
-        import comfy_extras.nodes_train as nt
-    except Exception as exc:  # older ComfyUI without the training node
-        log.info('GCMP: Train LoRA node not found (%s); loading still works', exc)
-        return
+    mods = _trainer_modules()
+    for nt in mods:
+        _patch_trainer_module(nt)
+    if mods:
+        log.info('GCMP: Train LoRA node patched (%d module copies)', len(mods))
+
+
+def _patch_trainer_module(nt):
     if getattr(nt, '_gcmp_patched', False):
         return
     orig_weight, orig_bias = nt._create_weight_adapter, nt._create_bias_adapter
