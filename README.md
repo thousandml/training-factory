@@ -634,7 +634,7 @@ python -c "import torch, cq.cq_kernels; print('CUDA:', torch.cuda.is_available()
 
 - **Kernel import:** the module is `cq.cq_kernels`, not `cq_kernels`.
 - **Native binaries:** they must match your Python (3.12), CUDA and PyTorch versions.
-- **License:** set `CQ_LICENSE_KEY` / `CQ_LICENSE_URL` if your distribution needs a license.
+- **License:** set `THOUSANDML_LICENSE_KEY` / `THOUSANDML_LICENSE_URL` if your distribution needs a license.
 - **Windows line endings:** if you get a `bash\r` error, run `sed -i 's/\r$//' install.sh`.
 - **"Stale file handle" on a network disk:** don't edit a script while it's running from that disk. Run a copy from `/tmp`.
 
