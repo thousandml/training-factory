@@ -4,6 +4,13 @@
 
 [Website](https://www.thousandml.com) · [Models](https://huggingface.co/thousandml) · [Issues](https://github.com/thousandml/training-factory/issues)
 
+> **Source-available, not open source.** The integrations, scripts and tools here are readable
+> Python, but the GCMP and CQ cores and the license check are compiled binaries, so you are running
+> code you can't read. [Compiled components](docs/COMPILED_COMPONENTS.md) lists every binary, the one
+> network request they make (the license check, which sends no data, prompts or models), and how
+> to check the files' checksums and network traffic yourself. Free during early access; see
+> [LICENSE.md](LICENSE.md).
+
 Training Factory fine-tunes open LLMs on your own GPUs. It has three parts:
 
 - **GCMP adapters.** 2.9M trainable parameters for a 27B model, where LoRA r=32 needs ~159M. Adapter files are ~5.8 MB for GCMP vs ~319 MB for LoRA r=32, both in bf16 (55× smaller). GCMP works on full-precision (BF16/FP16) models and on 4-bit bases.

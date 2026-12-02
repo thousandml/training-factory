@@ -13,6 +13,8 @@ Flux, Wan, Qwen-Image, HunyuanVideo and others) with the nodes you already use:
 - **Convert LoRAs you already have:** `lora_to_gcmp.py` turns a LoRA into a GCMP adapter
   without its training data.
 
+> GCMP's core is a compiled binary (source-available, not open source). What it does, the one network request it makes, and how to check it: [docs/COMPILED_COMPONENTS.md](../docs/COMPILED_COMPONENTS.md).
+
 ## Install
 
 ```bash

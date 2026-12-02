@@ -8,6 +8,8 @@ loads its extensions at the start of a job, so it works from the command line an
 The file AI Toolkit saves loads in ComfyUI with the normal **Load LoRA** node once the GCMP node pack
 is installed there (see `comfyui/README.md`).
 
+> GCMP's core is a compiled binary (source-available, not open source). What it does, the one network request it makes, and how to check it: [docs/COMPILED_COMPONENTS.md](../docs/COMPILED_COMPONENTS.md).
+
 ## Install
 
 Clone training-factory anywhere and link the extension into AI Toolkit's `extensions` folder:
