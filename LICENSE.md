@@ -1,6 +1,6 @@
 THOUSANDML SOFTWARE LICENSE
 
-Version 2.1 — Effective November 26, 2026
+Version 2.2 — Effective December 2, 2026
 
 Copyright (c) 2026 ThousandML. All rights reserved.
 
@@ -56,13 +56,15 @@ Commercial Use requires an active Subscription.
 
 4. EARLY ACCESS PERIOD
 
-Until ThousandML publicly announces general availability of paid Subscriptions, ThousandML permits Commercial Use of the Software without a Subscription or License Key ("Early Access Period").
+Until ThousandML publicly announces general availability of paid Subscriptions, ThousandML permits Commercial Use of the Software without a Subscription or License Key ("Early Access Period"). Use during the Early Access Period remains subject to all other terms of this license, including Section 12.
 
 The Early Access Period ends thirty (30) days after ThousandML posts a general-availability notice at www.thousandml.com or in this repository. After that date, continued Commercial Use requires an active Subscription.
 
 5. LICENSE KEYS AND VERIFICATION
 
 The Software may require a valid License Key and may periodically verify licensing status, including the number of Licensed GPUs in use. Verification does not transmit your training data, prompts, model outputs, or model weights to ThousandML.
+
+The Software also checks training data for content prohibited by Section 12 before training starts. This check runs on your own computer; it does not send your training data to ThousandML. It may download publicly available classifier models from third parties the first time it runs.
 
 You must not share License Keys outside your organization, or use a License Key on more Licensed GPUs than your Subscription permits.
 
@@ -76,7 +78,7 @@ Except where expressly permitted by applicable law notwithstanding this restrict
 
 (a) reverse engineer, decompile, disassemble, decode, translate, or otherwise attempt to derive the source code, algorithms, implementation, or internal operation of any compiled CQ or GCMP component;
 
-(b) circumvent, disable, bypass, modify, or interfere with any licensing, authentication, authorization, entitlement, License Key, or access-control mechanism;
+(b) circumvent, disable, bypass, modify, or interfere with any licensing, authentication, authorization, entitlement, License Key, access-control, or content-safety mechanism;
 
 (c) extract, reproduce, recreate, or use proprietary CQ or GCMP algorithms or implementation details to create a competing or substantially similar quantization, adapter, fine-tuning, or inference technology; or
 
@@ -86,7 +88,7 @@ Except where expressly permitted by applicable law notwithstanding this restrict
 
 You may not redistribute, sublicense, sell, lease, host, publish, or otherwise make the Software or its proprietary compiled components available to third parties except with prior written authorization from ThousandML.
 
-This restriction does not prevent distribution of model artifacts produced using the Software, subject to Section 8 and any applicable third-party model licenses. Any recipient who runs those artifacts with CQ or GCMP runtime components for Commercial Use must hold its own Subscription.
+This restriction does not prevent distribution of model artifacts produced using the Software, subject to Sections 8 and 12 and any applicable third-party model licenses. You may not distribute any model, adapter, or output produced in violation of Section 12. Any recipient who runs those artifacts with CQ or GCMP runtime components for Commercial Use must hold its own Subscription.
 
 8. MODELS, ADAPTERS, AND OUTPUTS
 
@@ -130,7 +132,7 @@ Third-party components remain subject to their respective licenses. Nothing in t
 
 Where a third-party license conflicts with this license with respect to that third-party component, the third-party license controls for that component.
 
-12. RESTRICTIONS
+12. RESTRICTIONS AND ACCEPTABLE USE
 
 You may not use the Software:
 
@@ -141,6 +143,34 @@ You may not use the Software:
 (c) to circumvent technological restrictions imposed by the Software or an underlying model provider; or
 
 (d) in a manner that falsely represents an unauthorized product or implementation as being produced, approved, certified, or endorsed by ThousandML.
+
+Prohibited content. In addition, you must not use the Software, or any model, adapter, or output produced with or run by the Software, to create, train on, fine-tune on, generate, edit, enhance, transform, distribute, or facilitate any of the following. This applies to images, video, audio, and text; to real, synthetic, fictional, animated, illustrated, and stylized content alike; and regardless of the stated age of any person or character depicted, of any person's consent, or of whether the content is lawful where you are:
+
+(e) Sexual or nude content of any kind, including: full or partial nudity (including exposed genitals, buttocks, or female nipples); sexual acts, real or simulated; pornographic, erotic, or sexually explicit material; fetish content; sexually suggestive content, such as sexualized poses, focus on intimate body parts, or lingerie or underwear presented in a sexual way; and content made to "undress" or "nudify" a person. This prohibition covers adult content as well; the Software may not be used for adult or "NSFW" content at all.
+
+(f) Any content involving minors that is sexual, suggestive, exploitative, or abusive, or that places a minor in an inappropriate or dangerous context. Child sexual abuse material is absolutely prohibited, and ThousandML will report it to the National Center for Missing & Exploited Children and to law enforcement.
+
+(g) Content depicting a real, identifiable person without that person's express consent where the content is intimate, sexual, humiliating, defamatory, or deceptive, including deepfakes, face swaps, voice clones, and non-consensual intimate imagery; and content that impersonates a real person or organization.
+
+(h) Graphic violence, gore, mutilation, torture, or cruelty to people or animals; content that promotes, glorifies, or incites violence, terrorism, or violent extremism; and extremist or hate symbols and propaganda.
+
+(i) Content that attacks, harasses, threatens, bullies, or dehumanizes people, including on the basis of race, ethnicity, national origin, religion, caste, sex, gender, gender identity, sexual orientation, age, or disability.
+
+(j) Content that promotes or encourages suicide, self-harm, or eating disorders.
+
+(k) Content or activity that is illegal, or that facilitates illegal activity, including fraud, scams, phishing, malware, forged or counterfeit documents, identification, or currency, and instructions for weapons capable of mass harm.
+
+(l) Content intended to deceive people about its origin, including presenting generated content as authentic in order to mislead, election-related deception, and removing, forging, or falsifying watermarks or provenance information.
+
+(m) Identifying or tracking individuals through facial recognition or other biometric analysis without their consent.
+
+You also must not train, fine-tune, convert, or distribute any model or adapter whose purpose, or a principal use of which, is to produce content prohibited by paragraphs (e) through (m), and you must not train on data that contains such content.
+
+Safety mechanisms. The Software includes automated checks that screen training images, captions, and prompts for prohibited content, and refuses to train when prohibited content is detected. You must not disable, bypass, modify, or evade these checks, including by obfuscating captions, altering images to avoid detection, splitting or disguising datasets, or training a prohibited adapter with other software and converting it. The automated checks are not exhaustive: content that passes them is not thereby permitted, and you remain responsible for complying with this Section.
+
+Services built on the Software. If you use the Software to provide a product or service to others, your terms of use must prohibit the content described in this Section, and you must take reasonable measures to prevent, detect, and remove it.
+
+Enforcement and reporting. ThousandML may, without notice, suspend or terminate your license, revoke or refuse License Keys and Subscriptions, and refuse access to any service if ThousandML reasonably believes you have violated this Section, and may report violations to law enforcement and to appropriate organizations and cooperate with their investigations. No refund is owed for a Subscription terminated under this Section. To report misuse of the Software, contact contact@thousandml.com.
 
 13. UPDATES AND ACCESS
 
@@ -166,7 +196,7 @@ IF YOU PAID NOTHING FOR THE SOFTWARE, THOUSANDML'S TOTAL LIABILITY SHALL NOT EXC
 
 16. TERMINATION
 
-Your rights under this license terminate automatically if you materially violate its terms.
+Your rights under this license terminate automatically if you materially violate its terms. Any violation of Section 12 is a material violation.
 
 Upon termination, you must cease using and distributing the Software and delete proprietary CQ and GCMP binaries in your possession, except to the extent retention is required by applicable law.
 

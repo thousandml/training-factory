@@ -151,6 +151,32 @@ def build_dataset(a, base, meta, repeat):
             height=a.height, width=a.width, height_division_factor=16, width_division_factor=16))
 
 
+def check_dataset_safety(base, meta):
+    """Refuse training on sexual, nude, suggestive, violent or illegal images or captions
+    (ThousandML license, "Acceptable Use"). See training/gcmp_safety.py."""
+    import csv
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import gcmp_safety
+    images, texts = [], []
+    if str(meta).endswith('.csv'):
+        with open(meta, newline='', encoding='utf-8') as f:
+            rows = list(csv.DictReader(f))
+    else:
+        with open(meta, encoding='utf-8') as f:
+            rows = [json.loads(l) for l in f if l.strip()] if str(meta).endswith('.jsonl') else json.load(f)
+    for r in rows:
+        for k, v in r.items():
+            if not isinstance(v, str):
+                continue
+            path = os.path.join(base, v)
+            if k in ('image', 'images', 'edit_image', 'control_image') and os.path.isfile(path):
+                images.append(path)
+            elif k in ('prompt', 'text', 'caption', 'negative_prompt'):
+                texts.append(v)
+    gcmp_safety.require_safe(images=images, texts=texts, names=[os.path.relpath(p, base) for p in images],
+                             source=f'dataset {meta}')
+
+
 def parser():
     import argparse
     p = argparse.ArgumentParser(description='GCMP / LoRA training for MOSS-Image.')
@@ -179,6 +205,7 @@ def main():
     accelerator = accelerate.Accelerator(
         gradient_accumulation_steps=a.gradient_accumulation_steps,
         kwargs_handlers=[accelerate.DistributedDataParallelKwargs(find_unused_parameters=a.find_unused_parameters)])
+    check_dataset_safety(a.dataset_base_path, a.dataset_metadata_path)
     dataset = build_dataset(a, a.dataset_base_path, a.dataset_metadata_path, a.dataset_repeat)
     module = MOSSImageAdapterModule(a, 'cpu' if a.enable_model_cpu_offload else accelerator.device)
     log_kw = dict(remove_prefix_in_ckpt=a.remove_prefix_in_ckpt, enable_tensorboard_log=a.enable_tensorboard_log,

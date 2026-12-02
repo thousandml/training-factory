@@ -18,9 +18,10 @@ Flux, Wan, Qwen-Image, HunyuanVideo and others) with the nodes you already use:
 ```bash
 cd ComfyUI/custom_nodes
 git clone https://github.com/thousandml/training-factory
+pip install -r training-factory/requirements.txt   # timm, for the training-data check
 ```
 
-Restart ComfyUI. The log should show the node pack loading, and **Load GCMP Adapter** appears
+Restart ComfyUI. (ComfyUI Manager installs `requirements.txt` for you.) The log should show the node pack loading, and **Load GCMP Adapter** appears
 under `loaders/GCMP`. It needs a recent ComfyUI (one that has the Train LoRA node).
 
 The GCMP core is a compiled module in `training/`. The current build is for **Linux x86-64 with
@@ -49,6 +50,20 @@ Settings that differ from LoRA:
   biases and norms stay frozen (LoRA keeps ComfyUI's default of training everything). A full-rank
   change to those global layers moves every block at once and damaged the images in our first
   Krea 2 run.
+
+## Content policy
+
+GCMP may not be used for sexual, nude or suggestive content of any kind (adult content included),
+or for violent, hateful, deceptive or illegal content. See "Acceptable Use" (Section 12) in the
+ThousandML license.
+
+Before a GCMP training starts, the node checks every training image and caption. Images are checked
+by two open image classifiers (Falconsai/nsfw_image_detection and Freepik/nsfw_image_detector),
+and captions against a list of banned words. If anything is flagged, training stops and the
+flagged images or captions are listed; remove them and start again. The classifiers download once
+from Hugging Face (about 1 GB) and run on your own GPU; nothing is sent to ThousandML. Encode
+your images with the **Make Training Dataset** node (as the example workflows do), so the check
+sees the real images. The check only applies to GCMP; ComfyUI's own LoRA training is unchanged.
 
 ## Generate with it
 

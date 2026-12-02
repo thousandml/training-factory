@@ -554,13 +554,21 @@ cd ComfyUI/custom_nodes && git clone https://github.com/thousandml/training-fact
   Adapter**. The adapter is merged into the weights when the model loads: normal speed, no extra
   VRAM, strength slider works.
 - **Train:** the built-in **Train LoRA** node gets **GCMP** as an `algorithm` (use bypass mode and
-  learning rate 1e-4).
+  learning rate 5e-5).
 - **Convert your LoRAs:** `comfyui/lora_to_gcmp.py` makes a GCMP adapter from a LoRA without its
   training data.
 
 Setup, workflows and one-command GPU tests for SDXL, Krea 2 (train on RAW, generate with Turbo),
 MOSS-Image and MiniMax H3 Image: [comfyui/README.md](comfyui/README.md).
 Currently Linux x86-64 with Python 3.12.
+
+**Content policy:** GCMP may not be used for sexual, nude or suggestive content of any kind, or for
+violent, hateful or illegal content (license Section 12). GCMP image training checks every training
+image and caption first and refuses to train on flagged data (`training/gcmp_safety.py`).
+
+**AI Toolkit:** GCMP is also a network type for [AI Toolkit](https://github.com/ostris/ai-toolkit)
+(`network: type: gcmp`), and the files it saves load in ComfyUI the same way. Setup:
+[aitoolkit/README.md](aitoolkit/README.md).
 
 ## Image models (preview): MOSS-Image
 

@@ -16,9 +16,12 @@ File format: a plain .safetensors file with one tensor per adapted layer, named
 "diffusion_model.input_blocks.4.1.transformer_blocks.0.attn1.to_q.gcmp_coef"), optionally
 "<...>.gcmp_scale". GCMP adapts 2-D (linear) weights; other layers are left unchanged.
 """
+import functools
+import inspect
 import logging
 import os
 import sys
+import weakref
 from typing import Optional
 
 import torch
@@ -291,11 +294,166 @@ def _trainer_modules():
     return found
 
 
+# ----------------------------------------------------------------------------- training-data safety
+# GCMP may not be trained on sexual, nude, suggestive, violent or illegal material (see the license's
+# "Acceptable Use"). ComfyUI's Train LoRA node only receives latents, so the images and captions are
+# recorded when MakeTrainingDataset encodes them, and checked when a GCMP training starts. Latents
+# that did not come through MakeTrainingDataset are checked from a preview decoded from the latents.
+_DATASET_RECORDS = {}
+_MAX_RECORDS = 20000
+_THUMB = 448
+
+
+def _safety():
+    gcmp_module()  # puts the training folder (with gcmp_safety) on sys.path
+    try:
+        import gcmp_safety
+    except Exception as exc:
+        raise RuntimeError(f'GCMP training is blocked: the training-data safety check is missing ({exc}). '
+                           'Update the node pack (git pull).') from exc
+    return gcmp_safety
+
+
+def _thumb(img):
+    """[1,H,W,C] or [H,W,C] float image -> uint8 [h,w,3] numpy, longest side <= _THUMB."""
+    import numpy as np
+    x = img[0] if img.ndim == 4 else img
+    x = x[..., :3].detach().float().cpu()
+    h, w = x.shape[:2]
+    f = min(1.0, _THUMB / max(h, w))
+    if f < 1.0:
+        x = torch.nn.functional.interpolate(x.permute(2, 0, 1)[None], scale_factor=f, mode='area')[0].permute(1, 2, 0)
+    return (x.clamp(0, 1) * 255).round().to(torch.uint8).numpy()
+
+
+def _record(latent, images, text):
+    if len(_DATASET_RECORDS) > _MAX_RECORDS:
+        for k in [k for k, (ref, _, _) in _DATASET_RECORDS.items() if ref() is None]:
+            _DATASET_RECORDS.pop(k, None)
+    _DATASET_RECORDS[id(latent)] = (weakref.ref(latent), [_thumb(i) for i in images], text)
+
+
+def _lookup(latent):
+    rec = _DATASET_RECORDS.get(id(latent))
+    if rec is not None and rec[0]() is latent:
+        return rec
+    return None
+
+
+def _latent_preview(model, samples):
+    """Rough RGB previews of latents, from the model's latent-to-RGB factors."""
+    fmt = getattr(getattr(model, 'model', None), 'latent_format', None)
+    factors = getattr(fmt, 'latent_rgb_factors', None)
+    if factors is None:
+        return None
+    x = samples.detach().float().cpu()
+    if x.ndim == 5:  # [B,C,T,H,W] -> first frame
+        x = x[:, :, 0]
+    f = torch.tensor(factors, dtype=torch.float32)  # [C,3]
+    if f.shape[0] != x.shape[1]:
+        return None
+    rgb = torch.einsum('bchw,cr->brhw', x, f)
+    bias = getattr(fmt, 'latent_rgb_factors_bias', None)
+    if bias is not None:
+        rgb = rgb + torch.tensor(bias, dtype=torch.float32)[None, :, None, None]
+    rgb = ((rgb + 1) / 2).clamp(0, 1)
+    rgb = torch.nn.functional.interpolate(rgb, size=(_THUMB // 2, _THUMB // 2), mode='bilinear')
+    return [_thumb(r.permute(1, 2, 0)) for r in rgb]
+
+
+def check_training_data(model, latents):
+    """Refuse GCMP training on images/captions that are not allowed. latents: list of LATENT dicts."""
+    safety = _safety()
+    images, texts, unknown = [], [], 0
+    for item in latents:
+        samples = item.get('samples') if isinstance(item, dict) else item
+        if samples is None:
+            continue
+        rec = _lookup(samples)
+        if rec is not None:
+            images += rec[1]
+            if rec[2]:
+                texts.append(rec[2])
+            continue
+        unknown += 1
+        prev = _latent_preview(model, samples)
+        if prev is None:
+            raise safety.GCMPSafetyError(
+                'GCMP training is blocked: the training images could not be checked. Encode the images '
+                'in this workflow with the Make Training Dataset node so GCMP can check them.')
+        images += prev
+    if unknown:
+        log.info('GCMP safety: %d latent batches came from outside Make Training Dataset; checking previews', unknown)
+    safety.require_safe(images=images, texts=texts, source='ComfyUI training dataset')
+
+
+def _dataset_modules():
+    return [m for m in list(sys.modules.values())
+            if getattr(m, '__file__', None) and os.path.normpath(m.__file__).endswith(
+                os.path.join('comfy_extras', 'nodes_dataset.py')) and hasattr(m, 'MakeTrainingDataset')]
+
+
+def _wrap_classmethod(cls, name, make):
+    orig = getattr(cls, name).__func__
+    new = make(orig)
+    functools.update_wrapper(new, orig)
+    setattr(cls, name, classmethod(new))
+
+
+def _patch_dataset_module(nd):
+    cls = nd.MakeTrainingDataset
+    if getattr(cls, '_gcmp_safety_patched', False):
+        return
+
+    def make(orig):
+        def execute(cls, images, vae, clip, texts=None, **kwargs):
+            out = orig(cls, images, vae, clip, texts=texts, **kwargs)
+            try:
+                lat = out.args[0] if hasattr(out, 'args') else out[0]
+                tx = list(texts or [])
+                if len(tx) == 1 and len(images) > 1:
+                    tx = tx * len(images)
+                for i, (img, entry) in enumerate(zip(images, lat)):
+                    _record(entry['samples'], [img], tx[i] if i < len(tx) else '')
+            except Exception as exc:  # recording must never break dataset building
+                log.warning('GCMP safety: could not record training images (%s)', exc)
+            return out
+        return execute
+
+    _wrap_classmethod(cls, 'execute', make)
+    cls._gcmp_safety_patched = True
+
+
+def _patch_train_node(nt):
+    cls = getattr(nt, 'TrainLoraNode', None)
+    if cls is None or getattr(cls, '_gcmp_safety_patched', False):
+        return
+
+    def make(orig):
+        sig = inspect.signature(orig)
+
+        def execute(cls, *args, **kwargs):
+            bound = sig.bind_partial(cls, *args, **kwargs).arguments
+            algorithm = bound.get('algorithm')
+            algorithm = algorithm[0] if isinstance(algorithm, (list, tuple)) and algorithm else algorithm
+            if algorithm == 'GCMP':
+                model = bound.get('model')
+                model = model[0] if isinstance(model, (list, tuple)) else model
+                check_training_data(model, bound.get('latents') or [])
+            return orig(cls, *args, **kwargs)
+        return execute
+
+    _wrap_classmethod(cls, 'execute', make)
+    cls._gcmp_safety_patched = True
+
+
 def _patch_trainer():
     """Make ComfyUI's Train LoRA node use GCMP only on block projections (see above)."""
     mods = _trainer_modules()
     for nt in mods:
         _patch_trainer_module(nt)
+    for nd in _dataset_modules():
+        _patch_dataset_module(nd)
     if mods:
         log.info('GCMP: Train LoRA node patched (%d module copies)', len(mods))
 
@@ -327,6 +485,7 @@ def _patch_trainer_module(nt):
     nt._create_weight_adapter, nt._create_bias_adapter = weight_adapter_, bias_adapter_
     nt._setup_lora_adapters = with_algorithm(nt._setup_lora_adapters)
     nt._setup_lora_adapters_bypass = with_algorithm(nt._setup_lora_adapters_bypass)
+    _patch_train_node(nt)
     nt._gcmp_patched = True
 
 
