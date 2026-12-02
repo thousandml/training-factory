@@ -99,7 +99,7 @@ def main():
     p.add_argument('--seeds', default='0,1')
     p.add_argument('--cases', default='gcmp,lora16,lora32')
     p.add_argument('--steps', type=int, default=400)
-    p.add_argument('--gcmp_lr', type=float, default=1e-4)
+    p.add_argument('--gcmp_lr', type=float, default=5e-5)
     p.add_argument('--lora_lr', type=float, default=5e-4, help="ComfyUI's default for LoRA")
     p.add_argument('--gen_steps', type=int, default=30)
     p.add_argument('--cfg', type=float, default=7.0)

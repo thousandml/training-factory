@@ -39,7 +39,8 @@ training and bypass mode (merged generation runs at base speed either way).
 
 Settings that differ from LoRA:
 - `algorithm`: **GCMP** (`rank` is ignored).
-- `learning_rate`: start at **1e-4**. ComfyUI's LoRA default of 5e-4 is tuned for LoRA's scaling.
+- `learning_rate`: **5e-5** (what matched LoRA on SDXL and Krea 2); try 1e-4 if it learns too slowly.
+  ComfyUI's LoRA default of 5e-4 is tuned for LoRA's scaling and is too high for GCMP.
 - `bypass_mode`: **on**. GCMP trains on activations in bypass mode; with it off, GCMP rebuilds each
   layer's full weight change at every step, which is slower.
 - `lora_dtype`: fp32 is the safest.

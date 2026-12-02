@@ -20,7 +20,7 @@
 #   KREA_TE=qwen3vl_4b_fp8_scaled.safetensors bash comfyui/run_comfyui_test.sh
 #
 # Options (env): MODEL, COMFY, OUT, CKPT_REPO/CKPT (SDXL), KREA_REPO/KREA_RAW/KREA_TURBO/KREA_TE,
-# STEPS (400), CASES (e.g. gcmp,gcmp@5e-5,lora16,lora32), GCMP_LR (1e-4), LORA_LR (5e-4, ComfyUI's default), SEEDS, PORT,
+# STEPS (400), CASES (e.g. gcmp,gcmp@5e-5,lora16,lora32), GCMP_LR (5e-5), LORA_LR (5e-4, ComfyUI's default), SEEDS, PORT,
 # TRAIN_SIZE (training image size, default 1024), OFFLOAD=1 (offload weights to CPU while training).
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
@@ -135,7 +135,7 @@ fi
 python "$REPO/comfyui/run_comfyui_test.py" --comfy_dir "$COMFY" --url "http://127.0.0.1:$PORT" \
   "${MODEL_ARGS[@]}" --dataset "$DS_NAME" --prompts "$REPO/training/diffusion/dog_prompts.txt" \
   --seeds "${SEEDS:-0,1}" --cases "${CASES:-gcmp,lora16,lora32}" --steps "${STEPS:-400}" \
-  --gcmp_lr "${GCMP_LR:-1e-4}" --lora_lr "${LORA_LR:-5e-4}" --out "$OUT" \
+  --gcmp_lr "${GCMP_LR:-5e-5}" --lora_lr "${LORA_LR:-5e-4}" --out "$OUT" \
   || { echo "### test failed; last lines of $OUT/comfyui.log:"; tail -40 "$OUT/comfyui.log"; exit 1; }
 
 cols=(base="$OUT/base")

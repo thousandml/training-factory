@@ -36,6 +36,27 @@ _GCMP_ERROR = None
 CHUNK = 1024  # identity rows per probe when materialising a dense weight change
 
 
+def _lfs_pointers():
+    """Names of compiled files that are still Git LFS pointer text (cloned without git-lfs)."""
+    found = []
+    try:
+        names = os.listdir(_TRAINING_DIR)
+    except OSError:
+        return found
+    for name in names:
+        if not name.endswith(('.so', '.pyd')):
+            continue
+        path = os.path.join(_TRAINING_DIR, name)
+        try:
+            if os.path.getsize(path) < 1024:
+                with open(path, 'rb') as f:
+                    if f.read(40).startswith(b'version https://git-lfs'):
+                        found.append(name)
+        except OSError:
+            pass
+    return sorted(found)
+
+
 def gcmp_module():
     """Import the compiled GCMP module once (license check included)."""
     global _GCMP, _GCMP_ERROR
@@ -45,6 +66,13 @@ def gcmp_module():
         raise RuntimeError(_GCMP_ERROR)
     if _TRAINING_DIR not in sys.path:
         sys.path.insert(0, _TRAINING_DIR)
+    pointers = _lfs_pointers()
+    if pointers:
+        _GCMP_ERROR = ('GCMP is not available: the compiled files in ' + _TRAINING_DIR + ' are Git LFS '
+                       'placeholders, not the real files (' + ', '.join(pointers) + '). Update the '
+                       'node pack (git pull), or run "git lfs install && git lfs pull" inside it.')
+        log.error(_GCMP_ERROR)
+        raise RuntimeError(_GCMP_ERROR)
     try:
         from _cq_training_license import require_valid
         require_valid()

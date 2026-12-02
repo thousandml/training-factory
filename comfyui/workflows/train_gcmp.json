@@ -50,7 +50,7 @@
       "batch_size": 1,
       "grad_accumulation_steps": 1,
       "steps": 400,
-      "learning_rate": 0.0001,
+      "learning_rate": 5e-05,
       "rank": 16,
       "optimizer": "AdamW",
       "loss_function": "MSE",

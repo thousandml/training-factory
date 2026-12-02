@@ -31,7 +31,7 @@ def loader_nodes(model):
     return nodes, ['1', 0], ['1c', 0], ['1v', 0]
 
 
-def train_workflow(model, dataset_folder, algorithm='GCMP', steps=400, learning_rate=1e-4, rank=16,
+def train_workflow(model, dataset_folder, algorithm='GCMP', steps=400, learning_rate=5e-5, rank=16,
                    prefix='loras/gcmp_adapter', bypass_mode=True, batch_size=1, seed=0,
                    gradient_checkpointing=True, offloading=False, checkpoint_depth=2):
     """Train an adapter on a folder in ComfyUI/input (images with same-name .txt captions).
