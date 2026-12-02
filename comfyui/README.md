@@ -138,24 +138,23 @@ Krea 2 in bf16 needs an 80 GB GPU; for 48 GB, add
 
 ## Results so far
 
-**Krea 2, first run** (trained on RAW fp8, generated with Turbo, 400 steps on 5 corgi photos,
-one A40):
+**Krea 2** (trained on RAW fp8, generated with Turbo, 400 steps on 5 corgi photos, one A40,
+GCMP on the block projections only):
 
-| Adapter | File | Adapter params | Train s/step | Generation s/image |
-|---|---:|---:|---:|---:|
-| Base (Turbo) | – | – | – | 11.2 |
-| LoRA r=16 | 235 MB | 58.7M | 5.0 | 11.1 |
-| LoRA r=32 | 470 MB | 117.3M | 5.0 | 11.2 |
-| GCMP | 7.9 MB | 1.9M | 12.6 | 11.1 |
+| Adapter | LR | File | Adapter params | Train s/step | Generation s/image | First image incl. load |
+|---|---:|---:|---:|---:|---:|---:|
+| Base (Turbo) | – | – | – | – | 11.2 | 27.1 s |
+| GCMP | 5e-5 | 7.3 MB | 1.8M | 12.6 | 11.1 | 31.3 s |
+| LoRA r=16 | 1e-4 | 235 MB | 58.7M | 5.0 | 11.2 | 13.3 s |
+| LoRA r=32 | – | 470 MB | 117.3M | 5.0 | 11.2 | – |
 
-Merged GCMP generates at exactly base speed. But this GCMP run failed on quality: the images came
-out blurry and "felted" on every prompt, including prompts without the trained dog, while both
-LoRAs learned the corgi. In that run GCMP was trained on every linear layer and bias, including
-the timestep conditioning, input and output layers; those global layers changed the most. GCMP now
-trains only the block projections (as on MOSS-Image, where it matched LoRA). A rerun with
-learning rates 1e-4 and 5e-5 is next:
+GCMP learns the corgi as well as LoRA r=16 on the same prompts and seeds, with no blur and no
+leakage into the cat prompt. In the watercolor prompt GCMP keeps the corgi's pointed ears, where
+LoRA r=16 drifts to a different dog. The file is 32× smaller and merged GCMP generates at base
+speed. Two costs: training is ~2.5× slower per step, and the first GCMP image took 31.3 s vs 27.1 s
+for base and 13.3 s for LoRA. The extra time is the one-time merge when the model loads; later
+images run at base speed.
 
-```bash
-MODEL=krea2 CASES=gcmp,gcmp@5e-5,lora16,lora32 bash comfyui/run_comfyui_test.sh
-```
-
+An earlier Krea run that trained GCMP on every linear layer, including timestep conditioning,
+input and output layers, gave blurry, "felted" images on every prompt. Training only the block
+projections fixed it; that is now the default.
