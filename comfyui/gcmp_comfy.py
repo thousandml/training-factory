@@ -112,10 +112,27 @@ def delta(x, coef, out_features):
     return y.float().reshape(*lead, int(out_features))
 
 
+_WARNED_DENSE = False
+
+
+def has_fast_dense():
+    """True when the compiled GCMP module builds dense weights directly (one gather, no probes).
+    Needed for low-VRAM mode, where ComfyUI re-applies adapters every time a layer is loaded."""
+    global _WARNED_DENSE
+    ok = hasattr(gcmp_module(), 'gcmp_dense')
+    if not ok and not _WARNED_DENSE:
+        _WARNED_DENSE = True
+        log.warning('GCMP: this GCMP build has no fast dense path; loading adapters is slower and '
+                    'low-VRAM mode will be slow. Update the node pack (git pull).')
+    return ok
+
+
 @torch.no_grad()
-def dense_delta(coef, out_features, in_features, device=None, chunk=CHUNK):
-    """The adapter's dense weight change [out, in] in fp32, built from identity probes."""
+def dense_delta(coef, out_features, in_features, device=None, chunk=CHUNK, dtype=torch.float32):
+    """The adapter's dense weight change [out, in] (dtype, default fp32)."""
     device = device or coef.device
+    if has_fast_dense():
+        return gcmp_module().gcmp_dense(coef.to(device=device, dtype=dtype), int(out_features), int(in_features))
     coef = coef.to(device=device, dtype=torch.float32)
     D = torch.empty(out_features, in_features, device=device, dtype=torch.float32)
     for s in range(0, in_features, chunk):
@@ -123,7 +140,7 @@ def dense_delta(coef, out_features, in_features, device=None, chunk=CHUNK):
         eye = torch.zeros(e - s, in_features, device=device, dtype=torch.float32)
         eye[torch.arange(e - s), torch.arange(s, e)] = 1.0
         D[:, s:e] = delta(eye, coef, out_features).t()
-    return D
+    return D.to(dtype)
 
 
 class _DenseDelta(torch.autograd.Function):
@@ -168,7 +185,11 @@ class GCMPDiff(WeightAdapterTrainBase):
     def __call__(self, w):
         if w.ndim != 2:
             return w
-        D = _DenseDelta.apply(self._coef_on(w.device), w.shape[0], w.shape[1], CHUNK)
+        coef = self._coef_on(w.device)
+        if has_fast_dense():  # differentiable gather
+            D = gcmp_module().gcmp_dense(coef.float(), w.shape[0], w.shape[1])
+        else:
+            D = _DenseDelta.apply(coef, w.shape[0], w.shape[1], CHUNK)
         return (w.float() + self.scale * D).to(w.dtype)
 
     def h(self, x, base_out):
@@ -233,9 +254,17 @@ class GCMPAdapter(WeightAdapterBase):
             return weight
         coef, scale = self.weights
         try:
-            D = dense_delta(comfy.model_management.cast_to_device(coef, weight.device, torch.float32),
-                            weight.shape[0], weight.shape[1], device=weight.device)
-            weight += function((D * (strength * scale)).type(weight.dtype))
+            if has_fast_dense():
+                # Also the low-VRAM path: ComfyUI calls this every time the layer is loaded, with
+                # weight in the compute dtype. The change is linear in coef, so scale coef first and
+                # build one weight-sized tensor (the same memory as a LoRA patch).
+                c = comfy.model_management.cast_to_device(coef, weight.device, intermediate_dtype)
+                D = gcmp_module().gcmp_dense(c * (strength * scale), weight.shape[0], weight.shape[1])
+                weight += function(D.type(weight.dtype))
+            else:
+                D = dense_delta(comfy.model_management.cast_to_device(coef, weight.device, torch.float32),
+                                weight.shape[0], weight.shape[1], device=weight.device)
+                weight += function((D * (strength * scale)).type(weight.dtype))
         except Exception as exc:
             log.error('GCMP: %s %s', key, exc)
         return weight

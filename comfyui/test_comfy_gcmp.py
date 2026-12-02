@@ -4,7 +4,8 @@
   python comfyui/test_comfy_gcmp.py --comfy_dir /workspace/ComfyUI
 
 Checks: GCMP registers with ComfyUI; a GCMP file loads through comfy.lora; merging (ModelPatcher,
-strength 0.7) and bypass mode give the same output as GCMP applied directly; unpatching restores
+strength 0.7), low-VRAM per-layer patching (fp32 and bf16) and bypass mode give the same output as
+GCMP applied directly, and how long a low-VRAM layer patch takes; unpatching restores
 the base weights; weight-mode and bypass-mode training give the same gradients; the Train LoRA
 node's own setup creates GCMP layers; save -> reload -> resume keeps the trained values.
 Runs on the GPU when there is one (native kernels), otherwise on the CPU.
@@ -106,6 +107,31 @@ del mp
 check('unpatch restores the base weights', rel(net.diffusion_model.blocks[0].lin.weight, W) < 1e-6)
 r = rel(ad.h(x, x @ W.t()), d_ref)
 check('bypass mode', r < 1e-3, f'(rel diff {r:.1e})')
+
+# Low-VRAM mode: ComfyUI keeps the base weights where they are and re-applies the patches every
+# time it loads a layer (LowVramPatch -> comfy.lora.calculate_weight, in the compute dtype).
+check('fast dense path in this GCMP build', gc.has_fast_dense())
+patches = {f'{key}.weight': [(0.7, ad, 1.0, None, None)]}
+for dt in (torch.float32, torch.bfloat16):
+    lv = comfy.model_patcher.LowVramPatch(f'{key}.weight', patches)
+    w_lv = lv(W.to(dt).clone())
+    r = rel(x.to(dt) @ w_lv.t(), (x @ W.t() + 0.7 * d_ref).to(dt))
+    check(f'low-VRAM patch ({str(dt)[6:]})', r < (1e-3 if dt == torch.float32 else 2e-2), f'(rel diff {r:.1e})')
+import time  # noqa: E402
+Wb = torch.randn(3072, 3072, device=dev, dtype=torch.bfloat16)
+cb = torch.randn(gc.coef_shape(3072, 3072), device=dev) * 0.02
+pb = {'k.weight': [(1.0, gc.GCMPAdapter(set(), (cb, 1.0)), 1.0, None, None)]}
+lv = comfy.model_patcher.LowVramPatch('k.weight', pb)
+lv(Wb.clone())
+if dev.type == 'cuda':
+    torch.cuda.synchronize()
+t0 = time.time()
+for _ in range(5):
+    lv(Wb.clone())
+if dev.type == 'cuda':
+    torch.cuda.synchronize()
+ms = (time.time() - t0) / 5 * 1000
+check('low-VRAM patch time for a 3072x3072 layer', True, f'({ms:.1f} ms per load)')
 
 t1, t2 = gc.GCMPDiff(coef.clone()), gc.GCMPDiff(coef.clone())
 tgt = torch.randn(7, O, device=dev)

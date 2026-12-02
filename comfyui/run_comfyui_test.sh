@@ -21,7 +21,12 @@
 #
 # Options (env): MODEL, COMFY, OUT, CKPT_REPO/CKPT (SDXL), KREA_REPO/KREA_RAW/KREA_TURBO/KREA_TE,
 # STEPS (400), CASES (e.g. gcmp,gcmp@5e-5,lora16,lora32), GCMP_LR (5e-5), LORA_LR (5e-4, ComfyUI's default), SEEDS, PORT,
-# TRAIN_SIZE (training image size, default 1024), OFFLOAD=1 (offload weights to CPU while training).
+# TRAIN_SIZE (training image size, default 1024), OFFLOAD=1 (offload weights to CPU while training),
+# COMFY_ARGS (extra ComfyUI server flags, e.g. "--lowvram" or "--novram" to test low-VRAM generation).
+#
+# Low-VRAM check with adapters from an earlier run (skips training, regenerates):
+#   mkdir -p runs/lowvram && cp runs/comfyui_sdxl/summary.json runs/lowvram/ && \
+#   OUT=$PWD/runs/lowvram COMFY_ARGS=--novram bash comfyui/run_comfyui_test.sh
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 COMFY=${COMFY:-/workspace/ComfyUI}
@@ -114,7 +119,7 @@ if curl -sf "http://127.0.0.1:$PORT/system_stats" > /dev/null; then
   echo "Stop it (pkill -f ComfyUI/main.py) or use another PORT=..., then run this again."
   exit 1
 fi
-python "$COMFY/main.py" --listen 127.0.0.1 --port "$PORT" --disable-auto-launch > "$OUT/comfyui.log" 2>&1 &
+python "$COMFY/main.py" --listen 127.0.0.1 --port "$PORT" --disable-auto-launch ${COMFY_ARGS:-} > "$OUT/comfyui.log" 2>&1 &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; sleep 2; kill -9 $SERVER 2>/dev/null || true' EXIT
 trap 'exit 130' INT TERM   # Ctrl+C: exit, which runs the EXIT trap and stops the server

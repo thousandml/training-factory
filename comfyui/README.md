@@ -70,6 +70,14 @@ sees the real images. The check only applies to GCMP; ComfyUI's own LoRA trainin
 Use **Load GCMP Adapter** (`mode: merge`) or any LoRA loader, between your model loader and the
 sampler. `comfyui/workflows/generate_gcmp.json` is a minimal example.
 
+GCMP works the way LoRA does in every ComfyUI memory mode. The base model is never changed on
+disk: ComfyUI patches GCMP into the weights when the model loads and removes it when you change
+adapters or strength. In low-VRAM mode (`--lowvram`, `--novram`, or automatically when the model
+doesn't fit), ComfyUI re-applies the adapter every time it streams a layer to the GPU; GCMP builds
+each layer's change in one indexing step, about as fast as a LoRA patch, so low-VRAM generation
+keeps working at normal speed. `mode: bypass` keeps the weights untouched and applies GCMP during
+the forward pass, for quantized or offloaded models.
+
 ## Convert LoRAs you already have
 
 A LoRA and a GCMP adapter reach the same result with different weights, so the LoRA's numbers

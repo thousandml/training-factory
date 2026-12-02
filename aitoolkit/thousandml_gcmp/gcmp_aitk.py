@@ -120,8 +120,11 @@ def delta(x, coef, out_features):
 
 @torch.no_grad()
 def dense_delta(coef, out_features, in_features, device=None, chunk=CHUNK):
-    """The adapter's dense weight change [out, in] in fp32, built from identity probes."""
+    """The adapter's dense weight change [out, in] in fp32."""
     device = device or coef.device
+    gm = gcmp_module()
+    if hasattr(gm, 'gcmp_dense'):  # direct form in current builds
+        return gm.gcmp_dense(coef.to(device=device, dtype=torch.float32), int(out_features), int(in_features))
     coef = coef.to(device=device, dtype=torch.float32)
     D = torch.empty(out_features, in_features, device=device, dtype=torch.float32)
     for s in range(0, in_features, chunk):
