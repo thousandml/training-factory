@@ -1,0 +1,55 @@
+# GCMP on Krea 2 with AI Toolkit: train on RAW, then load the file onto Turbo in ComfyUI.
+# Needs the GCMP extension (see aitoolkit/README.md). Model settings follow AI Toolkit's Krea 2
+# support; only the network block, the learning rate and the save dtype differ from a LoRA config.
+job: extension
+config:
+  name: "my_krea2_gcmp"
+  process:
+    - type: 'sd_trainer'
+      training_folder: "output"
+      device: cuda:0
+      network:
+        type: "gcmp"          # instead of "lora"; linear/linear_alpha are ignored
+      save:
+        dtype: float32
+        save_every: 250
+        max_step_saves_to_keep: 4
+      datasets:
+        - folder_path: "/path/to/images/folder"
+          caption_ext: "txt"
+          caption_dropout_rate: 0.05
+          cache_latents_to_disk: true
+          resolution: [ 1024 ]
+      train:
+        batch_size: 1
+        cache_text_embeddings: true
+        steps: 1000
+        gradient_accumulation_steps: 1
+        train_unet: true
+        train_text_encoder: false
+        gradient_checkpointing: true
+        noise_scheduler: "flowmatch"
+        optimizer: "adamw"
+        lr: 5e-5
+        dtype: bf16
+      model:
+        name_or_path: "krea/Krea-2-Raw"
+        arch: "krea2"
+        quantize: true
+        qtype: "qfloat8"
+      sample:
+        sampler: "flowmatch"
+        sample_every: 250
+        width: 1024
+        height: 1024
+        prompts:
+          - "a photo of sks dog sitting on a red sofa"
+          - "a watercolor painting of sks dog"
+        neg: ""
+        seed: 42
+        walk_seed: true
+        guidance_scale: 4
+        sample_steps: 25
+meta:
+  name: "[name]"
+  version: '1.0'
