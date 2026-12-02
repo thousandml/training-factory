@@ -1,0 +1,6 @@
+outputs/
+eval/
+eval_downstream/
+models/
+**/__pycache__/
+*.tar.gz
