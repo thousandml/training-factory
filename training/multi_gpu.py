@@ -1,0 +1,288 @@
+"""Multi-GPU support shared by the trainers (CQ, full precision and NF4).
+
+Two ways to use several GPUs:
+
+  Data parallel: every GPU holds the whole model and trains on different batches.
+  Use it when the model fits on one GPU and you want faster training:
+
+      torchrun --nproc_per_node=4 training/train.py ...          (same arguments as on one GPU)
+
+  Split model: one model that does not fit on one GPU is spread over all visible GPUs,
+  a block of layers per GPU. One process; the GPUs take turns:
+
+      python training/train.py --split-model ...
+
+The effective batch in data parallel is batch_size x grad_accum x number of GPUs.
+Only the first process writes adapters, logs and checkpoints.
+"""
+import os
+
+import torch
+
+
+# ----------------------------------------------------------------------------- processes
+def world_size():
+    return int(os.environ.get('WORLD_SIZE', '1'))
+
+
+def rank():
+    return int(os.environ.get('RANK', '0'))
+
+
+def local_rank():
+    return int(os.environ.get('LOCAL_RANK', '0'))
+
+
+def is_main():
+    """True in the process that writes files (the only process outside torchrun)."""
+    return rank() == 0
+
+
+def _arg_value(argv, name):
+    for i, a in enumerate(argv):
+        if a == name and i + 1 < len(argv):
+            return argv[i + 1]
+        if a.startswith(name + '='):
+            return a.split('=', 1)[1]
+    return None
+
+
+def use_unsloth(argv):
+    """Whether the Unsloth trainers load through Unsloth (decided before importing it).
+
+    Unsloth's loader and kernels are built for one GPU per process, so with --split-model or
+    under torchrun the trainers use standard Hugging Face loading unless --loader unsloth is
+    given (data parallel only; experimental).
+    """
+    loader = _arg_value(argv, '--loader') or 'auto'
+    if loader not in ('auto', 'unsloth', 'hf'):
+        raise ValueError(f'--loader must be auto, unsloth or hf, not {loader!r}')
+    if '--split-model' in argv:
+        if loader == 'unsloth':
+            raise ValueError('--split-model needs --loader hf (Unsloth runs one GPU per process)')
+        return False
+    if loader != 'auto':
+        return loader == 'unsloth'
+    return world_size() == 1
+
+
+def setup(split_model=False):
+    """Check the launch, pin this process to its GPU and return 'single', 'ddp' or 'split'."""
+    if not torch.cuda.is_available():
+        raise RuntimeError('CUDA GPU required')
+    n = torch.cuda.device_count()
+    if split_model:
+        if world_size() > 1:
+            raise ValueError('--split-model runs as one process over all visible GPUs: start it with '
+                             'python, not torchrun')
+        mode = 'split'
+        if n < 2:
+            print('multi-GPU: --split-model with one visible GPU trains on that GPU')
+    elif world_size() > 1:
+        if local_rank() >= n:
+            raise RuntimeError(f'LOCAL_RANK {local_rank()} but only {n} GPUs are visible')
+        torch.cuda.set_device(local_rank())
+        mode = 'ddp'
+    else:
+        mode = 'single'
+    if is_main():
+        extra = f', {world_size()} processes (one per GPU)' if mode == 'ddp' else ''
+        print(f'multi-GPU: {n} GPU(s) visible, mode {mode}{extra}')
+    return mode
+
+
+def local_device_map():
+    """Hugging Face device_map that puts the whole model on this process's GPU."""
+    return {'': torch.cuda.current_device()}
+
+
+def trainer_kwargs(mode):
+    """Extra TrainingArguments for the mode."""
+    if mode == 'ddp':
+        # Frozen base: every trainable adapter parameter is used each step.
+        return {'ddp_find_unused_parameters': False}
+    return {}
+
+
+def fix_gpu_count(args, mode):
+    """In one process the Trainer wraps the model in nn.DataParallel when it sees several GPUs,
+    which GCMP and CQ layers do not support. Outside --split-model that means: train on one GPU
+    (use torchrun for data parallel)."""
+    if mode == 'single' and torch.cuda.device_count() > 1:
+        args._n_gpu = 1
+        print(f'multi-GPU: {torch.cuda.device_count()} GPUs visible but training on one; use torchrun '
+              'for data parallel or --split-model to spread the model')
+    return args
+
+
+# ----------------------------------------------------------------------------- split model
+def _block_list(model):
+    """Name of the model's repeated-layer list (the ModuleList holding the most parameters)."""
+    best, best_size = None, 0
+    for name, module in model.named_modules():
+        if isinstance(module, torch.nn.ModuleList) and len(module) > 1:
+            size = sum(p.numel() for p in module.parameters())
+            if size > best_size:
+                best, best_size = name, size
+    if best is None:
+        raise ValueError('Could not find the model\'s layer list to split')
+    return best
+
+
+def split_device_map(model, n_gpus=None):
+    """Place a (meta) model over n_gpus GPUs: {module name: GPU index}.
+
+    The repeated layers are cut into contiguous groups of about equal size, one per GPU, in
+    order. Everything before them (embeddings, vision tower) goes on the first GPU, everything
+    after (final norm, output layer) on the last; a tied output layer stays with the embeddings.
+    Balanced by parameter count, so it holds for any dtype (e.g. CQ 4-bit layers).
+    """
+    n = max(1, int(n_gpus or torch.cuda.device_count()))
+    blocks = _block_list(model)
+    block_list = model.get_submodule(blocks)
+    sizes = [sum(p.numel() for p in b.parameters()) for b in block_list]
+    tensors = list(model.named_parameters(remove_duplicate=False)) + list(model.named_buffers(remove_duplicate=False))
+    first = {}  # id(tensor) -> owner name of its first occurrence (tied weights)
+    pre = post = 0
+    seen_blocks = False
+    owners = []
+    for name, t in tensors:
+        owner = name.rpartition('.')[0]
+        if owner == blocks or owner.startswith(blocks + '.'):
+            seen_blocks = True
+            continue
+        if id(t) in first:
+            owners.append((owner, first[id(t)]))
+            continue
+        first[id(t)] = owner
+        side = 'post' if seen_blocks else 'pre'
+        owners.append((owner, side))
+        if side == 'pre':
+            pre += t.numel()
+        else:
+            post += t.numel()
+    total = pre + sum(sizes) + post
+    dmap, done = {}, pre
+    for i, size in enumerate(sizes):
+        middle = done + size / 2
+        dmap[f'{blocks}.{i}'] = min(n - 1, int(middle * n / total)) if total else 0
+        done += size
+    side_gpu = {'pre': 0, 'post': n - 1}
+    resolved = {}
+    for owner, where in owners:
+        if where in side_gpu:
+            resolved[owner] = side_gpu[where]
+    for owner, where in owners:
+        if where not in side_gpu:       # tied: same GPU as the first occurrence
+            resolved[owner] = resolved[where]
+    for owner, gpu in resolved.items():
+        dmap[owner] = gpu
+    return dmap
+
+
+def device_for(name, dmap):
+    """GPU of a module or tensor name under a device map (longest matching prefix)."""
+    best = None
+    for key, dev in dmap.items():
+        if key == '' or name == key or name.startswith(key + '.'):
+            if best is None or len(key) > len(best[0]):
+                best = (key, dev)
+    if best is None:
+        raise KeyError(f'{name} is not covered by the device map')
+    dev = best[1]
+    return torch.device(f'cuda:{dev}') if isinstance(dev, int) else torch.device(dev)
+
+
+def pin_layer_devices(model, dmap):
+    """Run each placed block with its GPU as the current CUDA device.
+
+    Custom CUDA operators without a device guard launch on the current device, so without this
+    a layer on GPU 1 could launch its kernels on GPU 0. (Backward already runs on each GPU's own
+    autograd thread.)
+    """
+    handles = []
+    for name, dev in dmap.items():
+        if isinstance(dev, int):
+            module = model.get_submodule(name) if name else model
+            handles.append(module.register_forward_pre_hook(
+                lambda _m, _args, _d=dev: torch.cuda.set_device(_d)))
+    return handles
+
+
+def mark_model_parallel(model, dmap):
+    """Tell the Trainer the model is spread over GPUs (no DataParallel, no moving it)."""
+    model.hf_device_map = dict(dmap)
+    model.is_parallelizable = True
+    model.model_parallel = True
+    return model
+
+
+def describe(dmap):
+    counts = {}
+    for dev in dmap.values():
+        counts[dev] = counts.get(dev, 0) + 1
+    return ', '.join(f'GPU {d}: {c} blocks' for d, c in sorted(counts.items(), key=lambda kv: str(kv[0])))
+
+
+# ----------------------------------------------------------------------------- Hugging Face loading
+def load_hf(name, *, dtype, mode, nf4=False, max_length=None, trust_remote_code=False):
+    """Standard Hugging Face loading for the Unsloth trainers when Unsloth is not used.
+
+    nf4: load in bitsandbytes NF4 (a prequantized NF4 checkpoint loads as is; a 16-bit one is
+    quantized on load). Returns (model, tokenizer).
+    """
+    from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+    try:
+        from transformers import AutoModelForImageTextToText
+    except ImportError:
+        AutoModelForImageTextToText = None
+    config = AutoConfig.from_pretrained(name, trust_remote_code=trust_remote_code)
+    kwargs = {'torch_dtype': dtype, 'trust_remote_code': trust_remote_code,
+              'device_map': 'balanced' if mode == 'split' else local_device_map()}
+    if nf4 and getattr(config, 'quantization_config', None) is None:
+        kwargs['quantization_config'] = BitsAndBytesConfig(
+            load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_compute_dtype=dtype,
+            bnb_4bit_use_double_quant=True)
+    errors = []
+    loaders = [AutoModelForCausalLM] + ([AutoModelForImageTextToText] if AutoModelForImageTextToText else [])
+    model = None
+    for cls in loaders:
+        try:
+            model = cls.from_pretrained(name, **kwargs)
+            break
+        except (ValueError, KeyError) as exc:
+            errors.append(f'{cls.__name__}: {exc}')
+    if model is None:
+        raise ValueError(f'Could not load {name}: ' + '; '.join(errors))
+    tokenizer = AutoTokenizer.from_pretrained(name, trust_remote_code=trust_remote_code)
+    if tokenizer.pad_token is None and tokenizer.eos_token is not None:
+        tokenizer.pad_token = tokenizer.eos_token
+    if max_length:
+        tokenizer.model_max_length = max_length
+    model.config.use_cache = False
+    if mode == 'split':
+        dmap = getattr(model, 'hf_device_map', {}) or {}
+        if is_main():
+            print(f'multi-GPU: model split as {describe(dmap)}')
+        pin_layer_devices(model, {k: v for k, v in dmap.items() if isinstance(v, int)})
+    return model, tokenizer
+
+
+def attach_lora_hf(model, targets, *, rank, alpha, dropout=0.0, use_rslora=False, quantized=False, seed=42):
+    """PEFT LoRA on the language-model projections (vision towers excluded)."""
+    from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+    if quantized:
+        model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True,
+                                                gradient_checkpointing_kwargs={'use_reentrant': False})
+    towers = {'visual', 'vision', 'vision_tower', 'vision_model', 'audio', 'audio_tower', 'audio_model'}
+    names = [n for n, m in model.named_modules()
+             if n.split('.')[-1] in targets and towers.isdisjoint(n.split('.'))
+             and (isinstance(m, torch.nn.Linear) or type(m).__name__ in ('Linear4bit', 'Linear8bitLt'))]
+    if not names:
+        raise RuntimeError(f'No target projections {targets} found for LoRA')
+    torch.manual_seed(seed)
+    model = get_peft_model(model, LoraConfig(r=rank, lora_alpha=alpha, lora_dropout=dropout,
+                                             target_modules=names, bias='none', use_rslora=use_rslora,
+                                             task_type='CAUSAL_LM'))
+    model.print_trainable_parameters()
+    return model
