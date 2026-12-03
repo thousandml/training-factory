@@ -108,7 +108,10 @@ def fix_gpu_count(args, mode):
     """In one process the Trainer wraps the model in nn.DataParallel when it sees several GPUs,
     which GCMP and CQ layers do not support. Outside --split-model that means: train on one GPU
     (use torchrun for data parallel)."""
-    if mode == 'single' and torch.cuda.device_count() > 1:
+    if mode == 'split':
+        # The model is spread over the GPUs; never let the Trainer add DataParallel on top.
+        args._n_gpu = 1
+    elif mode == 'single' and torch.cuda.device_count() > 1:
         args._n_gpu = 1
         print(f'multi-GPU: {torch.cuda.device_count()} GPUs visible but training on one; use torchrun '
               'for data parallel or --split-model to spread the model')
@@ -237,17 +240,27 @@ def load_hf(name, *, dtype, mode, nf4=False, max_length=None, trust_remote_code=
     except ImportError:
         AutoModelForImageTextToText = None
     config = AutoConfig.from_pretrained(name, trust_remote_code=trust_remote_code)
-    kwargs = {'torch_dtype': dtype, 'trust_remote_code': trust_remote_code,
-              'device_map': 'balanced' if mode == 'split' else local_device_map()}
+    loaders = [AutoModelForCausalLM] + ([AutoModelForImageTextToText] if AutoModelForImageTextToText else [])
+    kwargs = {'torch_dtype': dtype, 'trust_remote_code': trust_remote_code}
     if nf4 and getattr(config, 'quantization_config', None) is None:
         kwargs['quantization_config'] = BitsAndBytesConfig(
             load_in_4bit=True, bnb_4bit_quant_type='nf4', bnb_4bit_compute_dtype=dtype,
             bnb_4bit_use_double_quant=True)
     errors = []
-    loaders = [AutoModelForCausalLM] + ([AutoModelForImageTextToText] if AutoModelForImageTextToText else [])
     model = None
     for cls in loaders:
         try:
+            if mode == 'split':
+                # Same size-balanced block split as the CQ trainer, computed on an empty model.
+                from accelerate import init_empty_weights
+                with init_empty_weights():
+                    meta = cls.from_config(config, trust_remote_code=trust_remote_code)
+                if hasattr(meta, 'tie_weights'):
+                    meta.tie_weights()
+                kwargs['device_map'] = split_device_map(meta)
+                del meta
+            else:
+                kwargs['device_map'] = local_device_map()
             model = cls.from_pretrained(name, **kwargs)
             break
         except (ValueError, KeyError) as exc:
@@ -261,9 +274,10 @@ def load_hf(name, *, dtype, mode, nf4=False, max_length=None, trust_remote_code=
         tokenizer.model_max_length = max_length
     model.config.use_cache = False
     if mode == 'split':
-        dmap = getattr(model, 'hf_device_map', {}) or {}
+        dmap = getattr(model, 'hf_device_map', None) or kwargs['device_map']
         if is_main():
             print(f'multi-GPU: model split as {describe(dmap)}')
+        mark_model_parallel(model, dmap)
         pin_layer_devices(model, {k: v for k, v in dmap.items() if isinstance(v, int)})
     return model, tokenizer
 
