@@ -7,14 +7,24 @@ and schedule, so `--adapter lora` vs `--adapter gcmp` isolates the adapter.
 import argparse
 import json
 import os
+import sys
 import time
 import statistics
 
-import torch
-from datasets import Dataset
-from unsloth import FastModel  # Import Unsloth before transformers/trl.
-from transformers import TrainerCallback
-from trl import SFTConfig, SFTTrainer
+import multi_gpu
+
+# Unsloth runs one GPU per process; with --split-model or torchrun the standard Hugging Face
+# loader is used instead (see multi_gpu.use_unsloth). Unsloth must be imported before transformers.
+USE_UNSLOTH = multi_gpu.use_unsloth(sys.argv)
+if USE_UNSLOTH:
+    from unsloth import FastModel  # noqa: E402
+else:
+    FastModel = None
+
+import torch  # noqa: E402
+from datasets import Dataset  # noqa: E402
+from transformers import TrainerCallback  # noqa: E402
+from trl import SFTConfig, SFTTrainer  # noqa: E402
 
 DEFAULT_MODEL = 'unsloth/Qwen3.8-27B-unsloth-bnb-4bit'
 TARGETS = ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj']
@@ -204,10 +214,11 @@ def attach_gcmp(model, tokenizer, a):
     except ImportError as exc:
         print(f'CQ-GCMP: {a.kernel_module} not importable ({exc}); using the torch implementation')
     import gcmp
-    from unsloth_compat import configure_checkpointing
-    configure_checkpointing('unsloth')  # same smart checkpointing as the CQ trainer
-    if hasattr(FastModel, 'for_training'):
-        FastModel.for_training(model)
+    if FastModel is not None:
+        from unsloth_compat import configure_checkpointing
+        configure_checkpointing('unsloth')  # same smart checkpointing as the CQ trainer
+        if hasattr(FastModel, 'for_training'):
+            FastModel.for_training(model)
     model.requires_grad_(False)
     towers = {'visual', 'vision', 'vision_tower', 'vision_model', 'audio', 'audio_tower', 'audio_model'}
     # Language layers only, matching LoRA's finetune_vision_layers=False.
@@ -254,21 +265,34 @@ def main():
                    help='GCMP: dtype of the final adapter file (training checkpoints stay fp32)')
     p.add_argument('--kernel-module', default='cq.cq_kernels',
                    help='GCMP only: extension providing my_qlinear::gcmp_* (falls back to torch if absent)')
+    p.add_argument('--split-model', action='store_true',
+                   help='Spread the model over all visible GPUs (models too big for one GPU); uses '
+                        'Hugging Face loading. For data parallel, launch with torchrun instead.')
+    p.add_argument('--loader', choices=['auto', 'unsloth', 'hf'], default='auto',
+                   help='auto: Unsloth on one GPU, Hugging Face with --split-model or torchrun')
     a = p.parse_args()
+    mode = multi_gpu.setup(a.split_model)
 
-    os.makedirs(a.output, exist_ok=True)
+    if multi_gpu.is_main():
+        os.makedirs(a.output, exist_ok=True)
     train_ds = read_jsonl(a.train_data)
     eval_ds = read_jsonl(a.eval_data) if a.eval_data else None
 
     # Qwen3.8-27B is a vision-language model, even when training on text only.
     # FastModel, rather than FastLanguageModel, supports Unsloth's VLM path.
-    model, tokenizer = FastModel.from_pretrained(
-        model_name=a.model,
-        max_seq_length=a.max_length,
-        load_in_4bit=True,
-        load_in_8bit=False,
-        load_in_16bit=False,
-    )
+    if USE_UNSLOTH:
+        extra = {'device_map': multi_gpu.local_device_map()} if mode == 'ddp' else {}
+        model, tokenizer = FastModel.from_pretrained(
+            model_name=a.model,
+            max_seq_length=a.max_length,
+            load_in_4bit=True,
+            load_in_8bit=False,
+            load_in_16bit=False,
+            **extra,
+        )
+    else:
+        dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
+        model, tokenizer = multi_gpu.load_hf(a.model, dtype=dtype, mode=mode, nf4=True, max_length=a.max_length)
 
     # Check the loaded config and actual bnb linear modules, not the repo suffix.
     cfg = getattr(model.config, 'quantization_config', None)
@@ -289,7 +313,10 @@ def main():
         raise RuntimeError(f'Expected NF4 bitsandbytes Linear4bit modules; found {n_bnb}, types={qtypes}')
     print(f'Confirmed {n_bnb} bitsandbytes NF4 Linear4bit modules')
 
-    if a.adapter == 'lora':
+    if a.adapter == 'lora' and not USE_UNSLOTH:
+        model = multi_gpu.attach_lora_hf(model, TARGETS, rank=a.lora_rank, alpha=a.lora_alpha or a.lora_rank,
+                                         quantized=True, seed=a.seed)
+    elif a.adapter == 'lora':
         model = FastModel.get_peft_model(
             model,
             r=a.lora_rank,
@@ -335,10 +362,13 @@ def main():
         remove_unused_columns=False,
         # LoRA: Unsloth enables its checkpointing inside get_peft_model.
         # GCMP: same smart checkpointing patch (see attach_gcmp) via the Trainer.
-        gradient_checkpointing=(a.adapter == 'gcmp'),
-        gradient_checkpointing_kwargs={'use_reentrant': False} if a.adapter == 'gcmp' else None,
+        gradient_checkpointing=(a.adapter == 'gcmp' or not USE_UNSLOTH),
+        gradient_checkpointing_kwargs={'use_reentrant': False} if (a.adapter == 'gcmp' or not USE_UNSLOTH) else None,
+        **multi_gpu.trainer_kwargs(mode),
     )
-    with open(os.path.join(a.output, 'comparison_config.json'), 'w', encoding='utf-8') as f:
+    multi_gpu.fix_gpu_count(config, mode)
+    with open(os.path.join(a.output, 'comparison_config.json') if multi_gpu.is_main() else os.devnull,
+              'w', encoding='utf-8') as f:
         lora_fields = ({'rank': a.lora_rank, 'alpha': a.lora_alpha or a.lora_rank, 'dropout': 0} if a.adapter == 'lora'
                        else {'rank': None, 'alpha': None, 'dropout': None, 'gcmp_scale': a.gcmp_scale})
         json.dump({'model': a.model, 'quantization': 'bnb_nf4_prequantized',
@@ -349,7 +379,9 @@ def main():
                    'learning_rate': a.learning_rate, 'optimizer': 'adamw_torch',
                    'scheduler': 'linear', 'warmup_steps': 0, 'weight_decay': 0.0,
                    'eval_steps': a.eval_steps, 'save_steps': a.save_steps,
-                   'benchmark_warmup_steps': a.benchmark_warmup_steps}, f, indent=2)
+                   'benchmark_warmup_steps': a.benchmark_warmup_steps,
+                   'gpu_mode': mode, 'processes': multi_gpu.world_size(),
+                   'loader': 'unsloth' if USE_UNSLOTH else 'hf'}, f, indent=2)
 
     logger = ComparisonLogger(a.output, a.benchmark_warmup_steps)
     trainer_class = CountedSFTTrainer
@@ -363,11 +395,13 @@ def main():
         train_dataset=train_ds,
         eval_dataset=eval_ds,
         processing_class=tokenizer,
-        callbacks=[logger],
+        callbacks=[logger] if multi_gpu.is_main() else [],
     )
     trainer.comparison_counter = logger.counter
     trainer.train()
     trainer.save_model(os.path.join(a.output, 'final_adapter'))
+    if not multi_gpu.is_main():
+        return
     if a.adapter == 'gcmp':     # final file in --save-dtype; checkpoints stay fp32
         gcmp.save_adapter(trainer.model, os.path.join(a.output, 'final_adapter'), a.model,
                           dtype={'bf16': torch.bfloat16, 'fp32': torch.float32}[a.save_dtype])

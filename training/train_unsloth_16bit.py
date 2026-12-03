@@ -30,12 +30,11 @@ if '--unsloth-compile-disable' in sys.argv:  # must be set before importing unsl
 import argparse  # noqa: E402
 import json  # noqa: E402
 
+import multi_gpu  # noqa: E402
+from train_unsloth_nf4 import (TARGETS, USE_UNSLOTH, ComparisonLogger, CountedSFTTrainer,  # noqa: E402
+                               FastModel, attach_gcmp, read_jsonl)  # imports Unsloth first when used
 import torch  # noqa: E402
-from unsloth import FastModel  # noqa: E402  (import before transformers/trl)
 from trl import SFTConfig  # noqa: E402
-
-from train_unsloth_nf4 import (TARGETS, ComparisonLogger, CountedSFTTrainer,  # noqa: E402
-                               attach_gcmp, read_jsonl)
 
 DTYPES = {'bfloat16': torch.bfloat16, 'float16': torch.float16, 'float32': torch.float32}
 
@@ -82,6 +81,11 @@ def parse_args(argv=None, adapter=None):
                    help='GCMP: extension with my_qlinear::gcmp_* (torch fallback if absent)')
     p.add_argument('--unsloth-compile-disable', action='store_true',
                    help='disable Unsloth block compilation (fallback if compile fails with GCMP)')
+    p.add_argument('--split-model', action='store_true',
+                   help='Spread the model over all visible GPUs (models too big for one GPU); uses '
+                        'Hugging Face loading. For data parallel, launch with torchrun instead.')
+    p.add_argument('--loader', choices=['auto', 'unsloth', 'hf'], default='auto',
+                   help='auto: Unsloth on one GPU, Hugging Face with --split-model or torchrun')
     a = p.parse_args(argv)
     if adapter is not None:
         a.adapter = adapter
@@ -91,16 +95,21 @@ def parse_args(argv=None, adapter=None):
     return a
 
 
-def load_16bit(a):
-    model, tokenizer = FastModel.from_pretrained(
-        model_name=a.model,
-        max_seq_length=a.max_length,
-        dtype=DTYPES[a.dtype],
-        load_in_4bit=False,
-        load_in_8bit=False,
-        load_in_16bit=a.dtype != 'float32',
-        full_finetuning=False,
-    )
+def load_16bit(a, mode='single'):
+    if not USE_UNSLOTH:
+        model, tokenizer = multi_gpu.load_hf(a.model, dtype=DTYPES[a.dtype], mode=mode, max_length=a.max_length)
+    else:
+        extra = {'device_map': multi_gpu.local_device_map()} if mode == 'ddp' else {}
+        model, tokenizer = FastModel.from_pretrained(
+            model_name=a.model,
+            max_seq_length=a.max_length,
+            dtype=DTYPES[a.dtype],
+            load_in_4bit=False,
+            load_in_8bit=False,
+            load_in_16bit=a.dtype != 'float32',
+            full_finetuning=False,
+            **extra,
+        )
     quantized = [n for n, m in model.named_modules() if type(m).__name__ in ('Linear4bit', 'Linear8bitLt')]
     if quantized or getattr(model, 'is_quantized', False):
         raise RuntimeError(f'Expected a full-precision base, found quantized layers: {quantized[:3]}; '
@@ -113,6 +122,9 @@ def load_16bit(a):
 
 
 def attach_lora(model, a):
+    if not USE_UNSLOTH:
+        return multi_gpu.attach_lora_hf(model, a.targets, rank=a.lora_rank, alpha=a.lora_alpha,
+                                        dropout=a.lora_dropout, use_rslora=a.use_rslora, seed=a.seed)
     return FastModel.get_peft_model(
         model,
         r=a.lora_rank,
@@ -148,10 +160,12 @@ def attach_vera(model, a):
 
 def main(argv=None, adapter=None):
     a = parse_args(argv, adapter)
-    os.makedirs(a.output, exist_ok=True)
+    mode = multi_gpu.setup(a.split_model)
+    if multi_gpu.is_main():
+        os.makedirs(a.output, exist_ok=True)
     train_ds = read_jsonl(a.train_data)
     eval_ds = read_jsonl(a.eval_data) if a.eval_data else None
-    model, tokenizer = load_16bit(a)
+    model, tokenizer = load_16bit(a, mode)
     if a.adapter == 'lora':
         model = attach_lora(model, a)
     elif a.adapter == 'vera':
@@ -188,14 +202,18 @@ def main(argv=None, adapter=None):
         remove_unused_columns=False,
         # LoRA: Unsloth enables smart checkpointing in get_peft_model.
         # GCMP: same patch (attach_gcmp), enabled through the Trainer.
-        gradient_checkpointing=(a.adapter in ('gcmp', 'vera')),
-        gradient_checkpointing_kwargs={'use_reentrant': False} if a.adapter in ('gcmp', 'vera') else None,
+        gradient_checkpointing=(a.adapter in ('gcmp', 'vera') or not USE_UNSLOTH),
+        gradient_checkpointing_kwargs=({'use_reentrant': False}
+                                       if a.adapter in ('gcmp', 'vera') or not USE_UNSLOTH else None),
+        **multi_gpu.trainer_kwargs(mode),
     )
+    multi_gpu.fix_gpu_count(config, mode)
     fields = ({'rank': a.lora_rank, 'alpha': a.lora_alpha, 'dropout': a.lora_dropout, 'rslora': a.use_rslora}
               if a.adapter == 'lora' else
               {'vera_rank': a.vera_rank, 'vera_d_initial': a.vera_d_initial} if a.adapter == 'vera' else
               {'gcmp_scale': a.gcmp_scale})
-    with open(os.path.join(a.output, 'comparison_config.json'), 'w', encoding='utf-8') as f:
+    with open(os.path.join(a.output, 'comparison_config.json') if multi_gpu.is_main() else os.devnull,
+              'w', encoding='utf-8') as f:
         json.dump({'model': a.model, 'quantization': f'none ({a.dtype})', 'adapter': a.adapter,
                    'targets': a.targets, **fields, 'train_data': a.train_data, 'eval_data': a.eval_data,
                    'max_length': a.max_length, 'seed': a.seed, 'max_steps': a.max_steps,
@@ -203,7 +221,8 @@ def main(argv=None, adapter=None):
                    'learning_rate': a.learning_rate, 'optimizer': a.optim, 'scheduler': 'linear',
                    'warmup_steps': a.warmup_steps, 'weight_decay': a.weight_decay,
                    'eval_steps': a.eval_steps, 'save_steps': a.save_steps,
-                   'benchmark_warmup_steps': a.benchmark_warmup_steps}, f, indent=2)
+                   'benchmark_warmup_steps': a.benchmark_warmup_steps, 'gpu_mode': mode,
+                   'processes': multi_gpu.world_size(), 'loader': 'unsloth' if USE_UNSLOTH else 'hf'}, f, indent=2)
 
     logger = ComparisonLogger(a.output, a.benchmark_warmup_steps)
     trainer_class = CountedSFTTrainer
@@ -211,11 +230,13 @@ def main(argv=None, adapter=None):
         import gcmp
         trainer_class = gcmp.adapter_trainer_class(CountedSFTTrainer, base_model=a.model)
     trainer = trainer_class(model=model, args=config, train_dataset=train_ds, eval_dataset=eval_ds,
-                            processing_class=tokenizer, callbacks=[logger])
+                            processing_class=tokenizer, callbacks=[logger] if multi_gpu.is_main() else [])
     trainer.comparison_counter = logger.counter
     trainer.train()
     final = os.path.join(a.output, 'final_adapter')
     trainer.save_model(final)
+    if not multi_gpu.is_main():
+        return
     if a.adapter == 'gcmp':     # final file in --save-dtype; checkpoints stay fp32
         gcmp.save_adapter(trainer.model, final, a.model, dtype={'bf16': torch.bfloat16, 'fp32': torch.float32}[a.save_dtype])
     tokenizer.save_pretrained(final)

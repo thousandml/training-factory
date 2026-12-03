@@ -53,11 +53,15 @@ def main():
                    help='PyTorch AdamW; fused uses CUDA fused optimizer without bitsandbytes')
     p.add_argument('--resume')
     p.add_argument('--trust-remote-code', action='store_true')
+    p.add_argument('--split-model', action='store_true',
+                   help='Spread one model over all visible GPUs (for models too big for one GPU). '
+                        'For data parallel, launch with torchrun --nproc_per_node=N instead.')
     a = p.parse_args()
-    if not torch.cuda.is_available():
-        raise RuntimeError('CUDA GPU required')
-    if int(os.environ.get('WORLD_SIZE', '1')) != 1:
-        raise RuntimeError('This initial bridge supports one GPU only')
+    import multi_gpu
+    mode = multi_gpu.setup(a.split_model)
+    if mode == 'split' and a.checkpointing == 'unsloth':
+        print('multi-GPU: --split-model uses native gradient checkpointing')
+        a.checkpointing = 'native'
     if a.benchmark_warmup_steps < 0:
         raise ValueError('benchmark-warmup-steps must be nonnegative')
     if a.eval_batch_size < 1 or a.pad_to_multiple_of < 1:
@@ -70,7 +74,8 @@ def main():
     inspect(a.model, a.layer_map, text_only=a.text_only, trust_remote_code=a.trust_remote_code)  # fail before CUDA weight allocation on layout/header errors
     from kernel_backend import configure_backend
     configure_backend(a.kernel_module, a.kernel_backend)
-    model = load_model(a.model, a.layer_map, a.trust_remote_code, text_only=a.text_only)
+    model = load_model(a.model, a.layer_map, a.trust_remote_code, text_only=a.text_only,
+                       split_model=(mode == 'split'))
     targets = a.targets.split(',')
     from cq_linear import CQLinear, CQOutputSlice
     matched = [n for n, m in model.named_modules()
@@ -235,7 +240,8 @@ def main():
         optim=selected_optimizer, logging_steps=1, save_steps=100, save_total_limit=2,
         report_to='none', remove_unused_columns=False, seed=a.seed,
         eval_strategy='steps' if a.eval_data else 'no', eval_steps=a.eval_steps if a.eval_data else None,
-        max_grad_norm=1.0)
+        max_grad_norm=1.0, **multi_gpu.trainer_kwargs(mode))
+    multi_gpu.fix_gpu_count(args, mode)
     if a.comparison_logs:
         from comparison_metrics import CountedTrainer, ComparisonMetricsCallback
         trainer_class = CountedTrainer
@@ -246,7 +252,7 @@ def main():
         trainer_class = gcmp.adapter_trainer_class(trainer_class, base_model_path)
     trainer = trainer_class(model=model, args=args, train_dataset=dataset, eval_dataset=eval_dataset,
                             data_collator=collate, processing_class=processor or tokenizer)
-    if a.comparison_logs:
+    if a.comparison_logs and multi_gpu.is_main():
         comparison = ComparisonMetricsCallback(a.output, {
             'model': a.model, 'train_data': a.data, 'eval_data': a.eval_data,
             'quantization': 'CQ 4bit', 'targets': targets, 'adapter': a.adapter,
@@ -255,7 +261,8 @@ def main():
             'alpha': a.alpha if a.adapter == 'lora' else None,
             'lora_dropout': a.lora_dropout if a.adapter == 'lora' else None,
             'batch_size': a.batch_size, 'grad_accum': a.grad_accum,
-            'max_length': a.max_length, 'max_steps': a.max_steps,
+            'max_length': a.max_length, 'max_steps': a.max_steps, 'gpu_mode': mode,
+            'processes': multi_gpu.world_size(),
             'learning_rate': a.learning_rate, 'seed': a.seed,
             'gradient_checkpointing': a.checkpointing, 'optimizer': selected_optimizer,
             'train_examples': len(dataset),
@@ -263,7 +270,7 @@ def main():
         }, warmup_steps=a.benchmark_warmup_steps)
         comparison.trainer_ref = trainer
         trainer.add_callback(comparison)
-    if a.benchmark:
+    if a.benchmark and multi_gpu.is_main():
         from benchmark import BenchmarkCallback
         from benchmark import instrument_trainer
         benchmark_callback = BenchmarkCallback(
@@ -274,6 +281,8 @@ def main():
         trainer.add_callback(benchmark_callback)
         instrument_trainer(trainer, benchmark_callback)
     result = trainer.train(resume_from_checkpoint=a.resume)
+    if not multi_gpu.is_main():
+        return
     if a.adapter == 'gcmp':
         gcmp.save_adapter(model, a.output, base_model_path, dtype={'bf16': torch.bfloat16, 'fp32': torch.float32}[a.save_dtype])
     else:

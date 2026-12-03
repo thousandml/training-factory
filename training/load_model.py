@@ -11,7 +11,8 @@ from residual_names import resolve_residual
 from residual_placeholders import is_cq_placeholder
 
 
-def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=False):
+def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=False, split_model=False):
+    """Load a CQ checkpoint on the current GPU, or (split_model) spread over all visible GPUs."""
     root = Path(path)
     quant = root / 'quantization_data'
     index = json.loads((quant / 'cq_shards.json').read_text())
@@ -24,6 +25,16 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
     if set(mapping) - names:
         raise ValueError('Mapping contains unknown record names')
     model, cfg = causal_lm_skeleton(root, trust_remote_code=trust_remote_code, text_only=text_only)
+    dmap = None
+    if split_model:
+        import multi_gpu
+        dmap = multi_gpu.split_device_map(model)
+        print(f'multi-GPU: CQ model split as {multi_gpu.describe(dmap)}')
+
+    def device_of(name):
+        if dmap is None:
+            return torch.device('cuda')
+        return multi_gpu.device_for(name, dmap)
     linears = {name: [module.out_features, module.in_features]
                for name, module in model.named_modules() if isinstance(module, torch.nn.Linear)}
     plans = plan_records(text_only_index(index, linears, text_only=text_only), linears, mapping, skip_unmodeled_auxiliary=text_only)
@@ -41,7 +52,7 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
             rec = {k: f.get_tensor(v) for k, v in location['tensor_keys'].items()}
         rec = pack_record(rec, plan['shape'])
         m, n = plan['shape']
-        base = CQLinear(n, m, rec, device='cuda')
+        base = CQLinear(n, m, rec, device=device_of(plan['destinations'][0]))
         base._cq_fused_expected = len(plan['destinations'])
         base.cq_record = record_name  # adapters are keyed by CQ record + row range
         for name, (start, end) in zip(plan['destinations'], plan['slices']):
@@ -86,7 +97,7 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
                     raise ValueError(f'Unexpected residual key {key}') from e
                 if not hasattr(parent, attr):
                     raise ValueError(f'Unexpected residual key {key}')
-                tensor = f.get_tensor(key).to('cuda')
+                tensor = f.get_tensor(key).to(device_of(destination))
                 if tensor.is_floating_point():
                     tensor = tensor.half()
                 old = getattr(parent, attr)
@@ -101,7 +112,13 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
         raise ValueError(f'Unloaded tensors: {missing[:30]}')
     if not destinations:
         raise ValueError('No CQ linear layers found')
-    model.to('cuda')
+    if dmap is None:
+        model.to('cuda')
+    else:
+        from accelerate import dispatch_model
+        model = dispatch_model(model, device_map=dmap)
+        multi_gpu.mark_model_parallel(model, dmap)
+        multi_gpu.pin_layer_devices(model, dmap)
     model.requires_grad_(False)
     model.config.use_cache = False
     return model

@@ -89,6 +89,25 @@ CQ_GCMP_ADAPTER=./outputs/my-gcmp-bf16/final_adapter \
 vllm serve Qwen/Qwen3.8-27B --max-model-len 8192 --max-num-batched-tokens 4096
 ```
 
+**Several GPUs.** All three trainers (CQ, 16-bit and NF4) support two multi-GPU modes:
+
+```bash
+# Data parallel: the model fits on one GPU; each GPU trains on different batches (faster).
+torchrun --nproc_per_node=4 training/train.py --model ./models/Qwen3.8-27B-CQ-4bit \
+  --data train.jsonl --output ./outputs/my-gcmp --kernel-module cq.cq_kernels --adapter gcmp
+
+# Split model: the model is too big for one GPU; its layers are spread over all visible GPUs.
+python training/train_unsloth_16bit_gcmp.py --split-model \
+  --model Qwen/Qwen3.8-27B --dtype bfloat16 --train-data train.jsonl --output ./outputs/my-gcmp-bf16
+```
+
+In data parallel the effective batch is batch size × gradient accumulation × number of GPUs, so
+lower `--grad-accum` to keep the same batch as on one GPU. The 16-bit and NF4 trainers use Unsloth
+on one GPU, and standard Hugging Face loading with `--split-model` or `torchrun` (Unsloth runs one
+GPU per process), so per-GPU speed is lower in those modes. `--loader unsloth` tries Unsloth under
+`torchrun`. With `--split-model` the GPUs take turns, so it lets you train bigger models, not train
+faster.
+
 **On your own cloud account** (AWS, GCP, Azure, RunPod, Lambda, Kubernetes and others), the `thousandml` CLI trains and serves with one command. See [docs/CLOUD.md](docs/CLOUD.md).
 
 ## Results
