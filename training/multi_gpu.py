@@ -204,6 +204,8 @@ def pin_layer_devices(model, dmap):
     autograd thread.)
     """
     handles = []
+    if os.environ.get('SPLIT_NO_PIN') == '1':   # debugging switch
+        return handles
     for name, dev in dmap.items():
         if isinstance(dev, int):
             module = model.get_submodule(name) if name else model
