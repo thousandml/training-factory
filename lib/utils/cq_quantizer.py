@@ -188,6 +188,12 @@ class StreamingSafeTensorState:
             )
         return tensor
 
+    def get_tensor_index(self, key: str, index: int) -> torch.Tensor:
+        """Read one slice along dim 0 (one expert of a [E, ...] tensor) without loading the rest."""
+        entry = self.entries[key]
+        with safe_open(entry.shard_path, framework="pt", device="cpu") as f:
+            return f.get_slice(key)[int(index)]
+
     def get_tensor(
         self,
         key: str,
@@ -931,12 +937,18 @@ def _get_target_weight_from_state(
 
     # Legacy / non-packed target.
     if len(source_keys) == 1:
-        source = state.get_tensor(
-            source_keys[0],
-            device="cpu",
-            dtype=None,
-        )
-        weight = source if target.slice_index is None else source[target.slice_index]
+        if target.slice_index is not None and hasattr(state, "get_tensor_index"):
+            # One expert of a [E, ...] tensor: read only that slice (a full Ergo expert tensor
+            # is 17 GB; reading it once per expert would be ~4 TB of I/O per tensor).
+            source = None
+            weight = state.get_tensor_index(source_keys[0], target.slice_index)
+        else:
+            source = state.get_tensor(
+                source_keys[0],
+                device="cpu",
+                dtype=None,
+            )
+            weight = source if target.slice_index is None else source[target.slice_index]
         if target.transpose_source:
             weight = weight.t()   # stored [in, out] (e.g. Ergo experts)
         if weight.ndim != 2:
@@ -960,8 +972,12 @@ def _get_target_weight_from_state(
     )
     row = 0
     for key in source_keys:
-        source = state.get_tensor(key, device="cpu", dtype=None)
-        part = source if target.slice_index is None else source[target.slice_index]
+        if target.slice_index is not None and hasattr(state, "get_tensor_index"):
+            source = None
+            part = state.get_tensor_index(key, target.slice_index)
+        else:
+            source = state.get_tensor(key, device="cpu", dtype=None)
+            part = source if target.slice_index is None else source[target.slice_index]
         if part.ndim != 2:
             raise RuntimeError(
                 f"Native-vLLM source is not 2D after expert slicing: "
@@ -2541,9 +2557,31 @@ class CQModelWrapper(nn.Module):
         if not targets:
             raise RuntimeError("No quantization targets were discovered")
 
+        self.last_targets = list(targets)   # callers can see what this run covered
+
+        # CQ_SHARD=i/n: this process quantizes only its share of the targets (one process per
+        # GPU, same --output-dir). Shard processes never touch _layers.json; a final run
+        # without CQ_SHARD resumes every saved record and writes the manifest.
+        shard_spec = os.environ.get("CQ_SHARD", "").strip()
+        self._cq_shard_mode = bool(shard_spec)
+        if shard_spec:
+            import zlib
+            shard_i, shard_n = (int(x) for x in shard_spec.split("/"))
+            if not 0 <= shard_i < shard_n:
+                raise ValueError(f"CQ_SHARD={shard_spec!r}: expected i/n with 0 <= i < n")
+            targets = [
+                t for t in targets
+                if zlib.crc32(t.target_name.encode()) % shard_n == shard_i
+            ]
+            print(
+                f"[CQ] CQ_SHARD={shard_spec}: {len(targets)} targets in this shard; run once more "
+                f"without CQ_SHARD after all shards finish to write the manifest",
+                flush=True,
+            )
+
         # Recover a missing/corrupt manifest from the actual saved storage.
         # This uses the same .pt / cq_shards.json+safetensors checks as resume.
-        if save_path is not None:
+        if save_path is not None and not self._cq_shard_mode:
             self._rebuild_layers_index_from_saved_targets(
                 save_path,
                 targets,
@@ -2825,6 +2863,8 @@ class CQModelWrapper(nn.Module):
             return []
 
     def _ensure_layer_in_layers_index(self, save_path, layer_name: str) -> None:
+        if getattr(self, "_cq_shard_mode", False):
+            return  # the final (unsharded) run rebuilds _layers.json from disk
         layers = self._read_layers_index_safe(save_path)
         layer_name = str(layer_name)
         if layer_name not in layers:
@@ -2853,6 +2893,13 @@ class CQModelWrapper(nn.Module):
             if name in seen:
                 continue
             if self._is_layer_already_saved(save_path, name):
+                saved.append(name)
+                seen.add(name)
+
+        # Keep verified records from earlier runs over other parts of the checkpoint
+        # (quantizing one source shard at a time: each run discovers only its shard's targets).
+        for name in self._read_layers_index_safe(save_path):
+            if name not in seen and self._is_layer_already_saved(save_path, name):
                 saved.append(name)
                 seen.add(name)
 

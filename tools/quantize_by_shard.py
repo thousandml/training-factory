@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""CQ-quantize a very large checkpoint one source shard at a time, without ever holding the
+whole model on disk (written for Amazon Ergo: 2.2 TB in BF16, ~600 GB in CQ 4-bit).
+
+For each shard of the Hugging Face release, in order:
+  1. download it (only this shard),
+  2. rename/transpose its tensors to Transformers' layout (as tools/convert_to_bf16.py does),
+  3. CQ-quantize the matrices in it into the output folder,
+  4. keep the tensors that stay in full precision (embeddings, norms, routers, output layer)
+     in a small "residual source" folder,
+  5. delete the shard.
+Every --merge-every shards, the new CQ records are merged into the output's safetensor shards
+(and the .pt records deleted), so disk use stays close to the size of the final CQ model.
+At the end the residual is written and, with --repo-id, the model is uploaded.
+
+    python tools/quantize_by_shard.py Amazon-FMR/Ergo-bf16 \\
+        --output /workspace/quantized/Ergo-CQ-4bit --work /workspace/ergo_work \\
+        --repo-id YOUR_ORG/Ergo-CQ-4bit
+
+Interrupted? Run the same command again: finished shards are skipped, and a shard that was in
+progress resumes from its last saved CQ record.
+Several GPUs: start one copy per GPU with --gpu-index i --gpu-count n (same --output and
+--work); each takes every n-th shard. Then run once more without them to merge and upload.
+"""
+import argparse
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+import torch
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, ROOT)
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(ROOT, 'training'))
+
+
+def log(msg):
+    print(f'[{time.strftime("%H:%M:%S")}] {msg}', flush=True)
+
+
+def config_dict(config):
+    cfg = config.to_dict()
+    cfg.pop('quantization_config', None)
+    cfg['torch_dtype'] = cfg['dtype'] = 'bfloat16'
+    return cfg
+
+
+def convert_shard(path, renamings, converters, keys, base_prefix):
+    """Tensors of one source shard, renamed/transposed to the Transformers layout."""
+    from safetensors import safe_open
+    from transformers.core_model_loading import rename_source_key
+    transpose = {c.source_patterns[0]: c.operations[0] for c in converters}
+    meta_sd = dict.fromkeys(keys, True)
+    out, unexpected = {}, []
+    with safe_open(path, framework='pt', device='cpu') as f:
+        for key in f.keys():
+            new, pattern = rename_source_key(key, renamings, converters, base_prefix, meta_sd)
+            if new not in keys:
+                unexpected.append(key)
+                continue
+            t = f.get_tensor(key)
+            if pattern is not None:
+                op = transpose[pattern]
+                t = t.transpose(op.dim0, op.dim1)
+            if tuple(t.shape) != keys[new]:
+                raise SystemExit(f'{key} -> {new}: shape {tuple(t.shape)}, model expects {keys[new]}')
+            if t.is_floating_point() and t.dtype != torch.float32:
+                t = t.to(torch.bfloat16)
+            out[new] = t.contiguous()
+    return out, unexpected
+
+
+def quantize_folder(folder, output, device, verbose):
+    """Run the CQ quantizer on one converted shard; return the source tensors it covered."""
+    from transformers import AutoConfig
+    from lib.utils.cq_quantizer import CQModelWrapper
+
+    class Shell(torch.nn.Module):
+        def __init__(self, config):
+            super().__init__()
+            self.config = config
+
+    cfg = AutoConfig.from_pretrained(folder)
+    wrapper = CQModelWrapper(Shell(cfg))
+    stats, _ = wrapper.quantize_model_layer_by_layer(
+        model_name=folder, exclude_patterns=None, verbose=verbose, device=device,
+        save_path=output, save_incremental=True, native_vllm_layout=True)
+    covered = set()
+    for t in getattr(wrapper, 'last_targets', []):
+        covered.update(t.all_source_keys())
+    return stats, covered
+
+
+def merge(output, residual_src, repo_id, final=False, upload=False):
+    cmd = [sys.executable, os.path.join(ROOT, 'build_convert_upload.py'), '--model', residual_src,
+           '--quantized-model-dir', output, '--repo-id', repo_id]
+    if not final:
+        cmd += ['--skip-residual']
+    if not upload:
+        cmd += ['--no-upload']
+    log('merge: ' + ' '.join(cmd[2:]))
+    subprocess.run(cmd, check=True, cwd=ROOT)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
+    p.add_argument('model', help='Hugging Face id (shards are downloaded one at a time) or local folder')
+    p.add_argument('--output', required=True, help='CQ model folder')
+    p.add_argument('--work', required=True, help='scratch folder: current shard, residual source, progress')
+    p.add_argument('--repo-id', help='upload here when done (owner/name); without it the model stays local')
+    p.add_argument('--merge-every', type=int, default=4, help='merge CQ records into shards every N source shards')
+    p.add_argument('--device', default='cuda')
+    p.add_argument('--gpu-index', type=int, default=0)
+    p.add_argument('--gpu-count', type=int, default=1)
+    p.add_argument('--keep-download', action='store_true', help='keep downloaded source shards')
+    p.add_argument('--verbose', action='store_true', help='per-matrix quantizer logging')
+    a = p.parse_args()
+
+    import convert_to_bf16 as conv
+    from safetensors.torch import save_file
+    from transformers import AutoConfig
+
+    config = AutoConfig.from_pretrained(a.model)
+    model_type = getattr(config, 'model_type', '')
+    plan = conv.stream_plan(a.model, config, model_type, False)
+    if plan is None:
+        raise SystemExit(f'{model_type}: this checkpoint cannot be converted tensor by tensor; '
+                         'use tools/convert_to_bf16.py and quantize-model instead')
+    renamings, converters, keys, base_prefix = plan
+
+    os.makedirs(a.output, exist_ok=True)
+    work = os.path.abspath(a.work)
+    residual_src = os.path.join(work, 'residual-source')
+    progress = os.path.join(work, 'progress')
+    os.makedirs(residual_src, exist_ok=True)
+    os.makedirs(progress, exist_ok=True)
+    source = conv._ShardSource(a.model, work, a.keep_download)
+    index_path = os.path.join(source.meta, 'model.safetensors.index.json')
+    files = (sorted(set(json.load(open(index_path))['weight_map'].values())) if os.path.isfile(index_path)
+             else ['model.safetensors'])
+    repo_id = a.repo_id or f'local/{os.path.basename(os.path.abspath(a.output))}'
+    sharded = a.gpu_count > 1
+    if sharded:
+        os.environ['CUDA_VISIBLE_DEVICES'] = os.environ.get('CUDA_VISIBLE_DEVICES', str(a.gpu_index))
+    mine = [(i, n) for i, n in enumerate(files) if not sharded or i % a.gpu_count == a.gpu_index]
+    log(f'{model_type}: {len(files)} source shards, {len(mine)} for this process')
+
+    since_merge = 0
+    for i, name in mine:
+        marker = os.path.join(progress, f'{i:05d}.done')
+        if os.path.exists(marker):
+            continue
+        started = time.time()
+        log(f'[{i + 1}/{len(files)}] {name}: download')
+        tensors, unexpected = convert_shard(source.path(name), renamings, converters, keys, base_prefix)
+        cur = os.path.join(work, f'shard-{i:05d}')
+        shutil.rmtree(cur, ignore_errors=True)
+        os.makedirs(cur)
+        save_file(tensors, os.path.join(cur, 'model.safetensors'), metadata={'format': 'pt'})
+        with open(os.path.join(cur, 'model.safetensors.index.json'), 'w') as f:
+            json.dump({'metadata': {}, 'weight_map': dict.fromkeys(tensors, 'model.safetensors')}, f)
+        with open(os.path.join(cur, 'config.json'), 'w') as f:
+            json.dump(config_dict(config), f, indent=2)
+        log(f'[{i + 1}/{len(files)}] {len(tensors)} tensors converted'
+            + (f' ({len(unexpected)} unused skipped)' if unexpected else '') + '; quantizing')
+        stats, covered = quantize_folder(cur, a.output, a.device, a.verbose)
+        keep = {k: v for k, v in tensors.items() if k not in covered}
+        if keep:
+            save_file(keep, os.path.join(residual_src, f'part-{i:05d}.safetensors'), metadata={'format': 'pt'})
+        del tensors, keep
+        shutil.rmtree(cur, ignore_errors=True)
+        source.done(name)
+        with open(marker, 'w') as f:
+            json.dump({'shard': name, 'seconds': round(time.time() - started),
+                       'quantized': stats.get('quantized_targets'), 'resumed': stats.get('resumed_targets')}, f)
+        log(f'[{i + 1}/{len(files)}] done in {(time.time() - started) / 60:.1f} min '
+            f'({stats.get("quantized_targets")} new CQ records)')
+        since_merge += 1
+        if not sharded and since_merge >= a.merge_every:
+            merge(a.output, residual_src, repo_id)
+            since_merge = 0
+
+    remaining = [n for i, n in enumerate(files) if not os.path.exists(os.path.join(progress, f'{i:05d}.done'))]
+    if remaining:
+        log(f'{len(remaining)} source shards still to do (other processes?); run again without '
+            '--gpu-index/--gpu-count once they finish to merge and upload')
+        return
+    # Residual source: the full-precision tensors with an index, config and tokenizer files.
+    weight_map = {}
+    from safetensors import safe_open
+    for part in sorted(os.listdir(residual_src)):
+        if part.endswith('.safetensors'):
+            with safe_open(os.path.join(residual_src, part), framework='pt', device='cpu') as f:
+                weight_map.update(dict.fromkeys(f.keys(), part))
+    with open(os.path.join(residual_src, 'model.safetensors.index.json'), 'w') as f:
+        json.dump({'metadata': {}, 'weight_map': weight_map}, f, indent=2)
+    with open(os.path.join(residual_src, 'config.json'), 'w') as f:
+        json.dump(config_dict(config), f, indent=2)
+    for extra in os.listdir(source.meta):
+        if extra.endswith(('.jinja', '.model', '.txt')) or extra in (
+                'generation_config.json', 'tokenizer.json', 'tokenizer_config.json', 'special_tokens_map.json',
+                'chat_template.json'):
+            shutil.copy(os.path.join(source.meta, extra), residual_src)
+    log(f'all shards quantized; residual source has {len(weight_map)} full-precision tensors')
+    merge(a.output, residual_src, repo_id, final=True, upload=bool(a.repo_id))
+    log(f'finished: {a.output}' + (f' uploaded to {a.repo_id}' if a.repo_id else ''))
+
+
+if __name__ == '__main__':
+    main()

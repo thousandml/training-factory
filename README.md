@@ -578,7 +578,7 @@ python tools/convert_to_bf16.py thinkingmachines/Inkling-2-Mini ./models/Inkling
 python tools/convert_to_bf16.py Amazon-FMR/Ergo-bf16 ./models/Ergo-bf16-hf
 ```
 
-Then quantize and build as above with the BF16 folder as the model, and train with `train.py` (CQ), `train_unsloth_16bit_gcmp.py` or `train_unsloth_nf4.py`. Full Ergo needs about 600 GB of GPU memory even in CQ, so plan on 8× H200 and `--split-model`.
+For Ergo you can skip the 2.2 TB BF16 copy entirely: `python tools/quantize_by_shard.py Amazon-FMR/Ergo-bf16 --output ./models/Ergo-CQ-4bit --work ./ergo_work --repo-id YOUR_ORG/Ergo-CQ-4bit` downloads, converts, quantizes and deletes one shard at a time, so it needs about 700 GB of disk in total. Otherwise, quantize and build as above with the BF16 folder as the model, and train with `train.py` (CQ), `train_unsloth_16bit_gcmp.py` or `train_unsloth_nf4.py`. Full Ergo needs about 600 GB of GPU memory even in CQ, so plan on 8× H200 and `--split-model`.
 
 Serving: the CQ vLLM plugin does not cover these two architectures yet (vLLM itself only supports them in special builds). Until it does, `training/serve_cq_hf.py` serves a CQ checkpoint with a GCMP adapter through Transformers, with an OpenAI-compatible `/v1/chat/completions` endpoint. It is slow (one request at a time) and meant for trying a fine-tuned model.
 

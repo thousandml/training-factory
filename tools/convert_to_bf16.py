@@ -33,6 +33,9 @@ def main():
     p.add_argument('--max-shard-size', default='5GB')
     p.add_argument('--trust-remote-code', action='store_true')
     p.add_argument('--mode', choices=['auto', 'stream', 'load'], default='auto')
+    p.add_argument('--keep-download', action='store_true',
+                   help='streaming from the Hub: keep each downloaded source shard (default: delete it '
+                        'once converted, so only one source shard is on disk at a time)')
     a = p.parse_args()
 
     import model_presets
@@ -86,11 +89,36 @@ def main():
     print(f'saved {n / 1e9:.2f}B parameters in BF16 to {a.output}')
 
 
-def _local_folder(model):
+def _local_folder(model, weights=True):
     if os.path.isdir(model):
         return model
     from huggingface_hub import snapshot_download
-    return snapshot_download(model, allow_patterns=['*.json', '*.safetensors', '*.jinja', '*.model', '*.txt'])
+    patterns = ['*.json', '*.jinja', '*.model', '*.txt'] + (['*.safetensors'] if weights else [])
+    return snapshot_download(model, allow_patterns=patterns)
+
+
+class _ShardSource:
+    """Source shards from a local folder, or (for a Hub id) downloaded one at a time into
+    <output>/.download and deleted after conversion, so the source never needs its full size
+    on disk (Ergo: 2.2 TB)."""
+
+    def __init__(self, model, output, keep):
+        self.model, self.keep = model, keep
+        self.local = os.path.isdir(model)
+        self.meta = _local_folder(model, weights=False)   # config, tokenizer, index
+        self.cache = os.path.join(output, '.download')
+
+    def path(self, name):
+        if self.local:
+            return os.path.join(self.model, name)
+        from huggingface_hub import hf_hub_download
+        return hf_hub_download(self.model, name, local_dir=self.cache)
+
+    def done(self, name):
+        if not self.local and not self.keep:
+            p = os.path.join(self.cache, name)
+            if os.path.exists(p):
+                os.remove(p)
 
 
 def stream_plan(model, config, model_type, trust_remote_code):
@@ -125,7 +153,8 @@ def stream_convert(a, config, model_type, renamings, converters, keys, base_pref
     from safetensors import safe_open
     from safetensors.torch import save_file
     from transformers.core_model_loading import rename_source_key
-    src = _local_folder(a.model)
+    source = _ShardSource(a.model, a.output, a.keep_download)
+    src = source.meta
     index_path = os.path.join(src, 'model.safetensors.index.json')
     files = (sorted(set(json.load(open(index_path))['weight_map'].values())) if os.path.isfile(index_path)
              else ['model.safetensors'])
@@ -134,8 +163,17 @@ def stream_convert(a, config, model_type, renamings, converters, keys, base_pref
     os.makedirs(a.output, exist_ok=True)
     weight_map, done, unexpected = {}, set(), []
     for i, name in enumerate(files):
+        shard = f'model-{i + 1:05d}-of-{len(files):05d}.safetensors'
+        if os.path.isfile(os.path.join(a.output, shard + '.done')):   # resume after an interruption
+            with safe_open(os.path.join(a.output, shard), framework='pt', device='cpu') as f:
+                names = list(f.keys())
+            weight_map.update(dict.fromkeys(names, shard))
+            done.update(names)
+            source.done(name)
+            print(f'[{i + 1}/{len(files)}] {name}: already converted', flush=True)
+            continue
         out = {}
-        with safe_open(os.path.join(src, name), framework='pt', device='cpu') as f:
+        with safe_open(source.path(name), framework='pt', device='cpu') as f:
             for key in f.keys():
                 new, pattern = rename_source_key(key, renamings, converters, base_prefix, meta_sd)
                 if new not in keys:
@@ -150,8 +188,9 @@ def stream_convert(a, config, model_type, renamings, converters, keys, base_pref
                 if t.is_floating_point() and t.dtype != torch.float32:
                     t = t.to(torch.bfloat16)
                 out[new] = t.contiguous()
-        shard = f'model-{i + 1:05d}-of-{len(files):05d}.safetensors'
         save_file(out, os.path.join(a.output, shard), metadata={'format': 'pt'})
+        open(os.path.join(a.output, shard + '.done'), 'w').close()
+        source.done(name)
         weight_map.update(dict.fromkeys(out, shard))
         done.update(out)
         print(f'[{i + 1}/{len(files)}] {name}: {len(out)} tensors', flush=True)
@@ -177,6 +216,11 @@ def stream_convert(a, config, model_type, renamings, converters, keys, base_pref
                 'special_tokens_map.json', 'chat_template.json', 'processor_config.json',
                 'preprocessor_config.json'):
             shutil.copy(os.path.join(src, extra), a.output)
+    for name in os.listdir(a.output):
+        if name.endswith('.safetensors.done'):
+            os.remove(os.path.join(a.output, name))
+    if not source.local and not a.keep_download:
+        shutil.rmtree(source.cache, ignore_errors=True)
     with open(os.path.join(a.output, 'conversion.json'), 'w') as f:
         json.dump({'source': a.model, 'model_type': model_type, 'dtype': 'bfloat16', 'mode': 'stream',
                    'tensors': len(done), 'tensor_names': 'transformers'}, f, indent=2)
