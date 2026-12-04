@@ -2170,21 +2170,34 @@ def upload_local_cq_model(
     print("[upload] resumable large-folder mode")
     print("[upload] rerun --upload-only if interrupted")
 
-    api.upload_large_folder(
-        repo_id=repo_id,
-        repo_type="model",
-        folder_path=str(cq_dir),
-        num_workers=max(1, int(num_workers)),
-        print_report=True,
-        print_report_every=60,
-        # Defense-in-depth: these should already be absent locally, but never
-        # publish legacy quantizer artifacts if one appears during the run.
-        ignore_patterns=[
-            "**/*.pt",
-                        ".cq_residual_in_progress",
-            "quantization_data/.cq_local_convert_tmp/**",
-        ],
-    )
+    # Defense-in-depth: these should already be absent locally, but never
+    # publish legacy quantizer artifacts if one appears during the run.
+    ignore = [
+        "**/*.pt",
+        "*.pt",
+        ".cq_residual_in_progress",
+        "quantization_data/.cq_local_convert_tmp/**",
+    ]
+    if hasattr(api, "upload_large_folder"):
+        api.upload_large_folder(
+            repo_id=repo_id,
+            repo_type="model",
+            folder_path=str(cq_dir),
+            num_workers=max(1, int(num_workers)),
+            print_report=True,
+            print_report_every=60,
+            ignore_patterns=ignore,
+        )
+    else:
+        # Older/newer huggingface_hub without upload_large_folder: one commit.
+        print("[upload] upload_large_folder not available; using upload_folder")
+        api.upload_folder(
+            repo_id=repo_id,
+            repo_type="model",
+            folder_path=str(cq_dir),
+            ignore_patterns=ignore,
+            commit_message="Upload CQ 4-bit model",
+        )
 
     print(f"[upload] done: {repo_id}")
 
