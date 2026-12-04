@@ -121,3 +121,25 @@ def test_copies_via_host_keep_values_and_gradients(monkeypatch):
     finally:
         multi_gpu.route_copies_via_host(False)
     assert torch.Tensor.to is multi_gpu._original_to
+
+
+def test_copies_via_host_without_grad_and_subclasses(monkeypatch):
+    monkeypatch.setattr(multi_gpu, '_should_route', lambda src, dst: True)
+    multi_gpu.route_copies_via_host(True)
+    try:
+        x = torch.arange(6, dtype=torch.float32)
+        assert torch.equal(x.to('cpu', torch.float16), x.half())
+        assert x.to('cpu', torch.float64, False).dtype == torch.float64
+        assert x.to(torch.zeros(1, dtype=torch.int64)).dtype == torch.int64
+        assert x.to(device='cpu', dtype=torch.bfloat16, copy=True).dtype == torch.bfloat16
+        p = torch.nn.Parameter(torch.ones(3), requires_grad=False)
+        assert torch.equal(p.to('cpu'), torch.ones(3))
+
+        class Sub(torch.nn.Parameter):        # like a quantized weight type
+            pass
+        s = Sub(torch.ones(2), requires_grad=False)
+        assert torch.equal(s.to('cpu'), torch.ones(2))
+        m = torch.nn.Linear(2, 2).to('cpu')   # Module.to goes through Tensor.to
+        assert isinstance(m.weight, torch.nn.Parameter)
+    finally:
+        multi_gpu.route_copies_via_host(False)

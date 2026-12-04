@@ -79,7 +79,7 @@ def setup(split_model=False):
         if n < 2:
             print('multi-GPU: --split-model with one visible GPU trains on that GPU')
         else:
-            check_gpu_copies(install=False)
+            check_gpu_copies()   # before loading: quantized loaders copy weights between GPUs too
     elif world_size() > 1:
         if local_rank() >= n:
             raise RuntimeError(f'LOCAL_RANK {local_rank()} but only {n} GPUs are visible')
@@ -137,17 +137,37 @@ class _ViaHost(torch.autograd.Function):
         return _original_to(_original_to(grad, 'cpu'), ctx.src), None
 
 
+_route_errors = set()
+
+
+def _parse_target(args, kwargs):
+    """(device, dtype, memory_format) of a Tensor.to(...) call; device is None if it does not move."""
+    clean = {k: v for k, v in kwargs.items() if k in ('device', 'dtype', 'non_blocking', 'memory_format')}
+    try:
+        device, dtype, _, memory_format = torch._C._nn._parse_to(*args, **clean)
+        return device, dtype, memory_format
+    except Exception:
+        return None, None, None   # unknown signature: leave the call to PyTorch
+
+
 def _to_via_host(self, *args, **kwargs):
-    device, dtype, non_blocking, memory_format = torch._C._nn._parse_to(*args, **kwargs)
+    device, dtype, memory_format = _parse_target(args, kwargs)
     if device is None or not _should_route(self.device, torch.device(device)):
         return _original_to(self, *args, **kwargs)
-    out = _ViaHost.apply(self, torch.device(device))
+    device = torch.device(device)
+    if self.requires_grad and torch.is_grad_enabled() and type(self) in (torch.Tensor, torch.nn.Parameter):
+        moved = _ViaHost.apply(self, device)
+    else:
+        # No gradient needed. Also the path for parameter subclasses such as quantized weights,
+        # whose own .to() wraps what this returns.
+        moved = _original_to(_original_to(self, 'cpu'), device)
+    # The rest of the call (dtype, layout, copy) is now a same-device operation.
     rest = {}
     if dtype is not None:
         rest['dtype'] = dtype
     if memory_format is not None:
         rest['memory_format'] = memory_format
-    return _original_to(out, **rest) if rest else out
+    return _original_to(moved, **rest) if rest else moved
 
 
 def route_copies_via_host(enable=True):
