@@ -567,6 +567,23 @@ python build_convert_upload.py \
 
 The folder is then ready for `--model` in training and for `vllm serve --quantization cq`. Without `--no-upload`, step 2 also uploads the checkpoint to `--repo-id` (run `hf auth login` first). If step 2 fails after the shards are built, rerun it with `--skip-convert`.
 
+### Amazon Ergo and Inkling 2 Mini (preview)
+
+Both are mixture-of-experts models. CQ quantizes their routed experts one expert at a time, and the CQ trainer keeps those experts frozen in CQ while the adapters train on the attention layers (and on Ergo's dense and shared-expert layers). The 16-bit and 4-bit trainers pick the right layers automatically (`--targets auto`, see `training/model_presets.py`).
+
+First convert the release to a plain BF16 checkpoint. Inkling 2 Mini ships in NVFP4/MXFP8 and is decoded on load (about 55 GB of RAM). Ergo's BF16 release is converted one tensor at a time, so its 2.2 TB never has to fit in memory:
+
+```bash
+python tools/convert_to_bf16.py thinkingmachines/Inkling-2-Mini ./models/Inkling-2-Mini-bf16
+python tools/convert_to_bf16.py Amazon-FMR/Ergo-bf16 ./models/Ergo-bf16-hf
+```
+
+Then quantize and build as above with the BF16 folder as the model, and train with `train.py` (CQ), `train_unsloth_16bit_gcmp.py` or `train_unsloth_nf4.py`. Full Ergo needs about 600 GB of GPU memory even in CQ, so plan on 8× H200 and `--split-model`.
+
+Serving: the CQ vLLM plugin does not cover these two architectures yet (vLLM itself only supports them in special builds). Until it does, `training/serve_cq_hf.py` serves a CQ checkpoint with a GCMP adapter through Transformers, with an OpenAI-compatible `/v1/chat/completions` endpoint. It is slow (one request at a time) and meant for trying a fine-tuned model.
+
+`training/test_new_models.sh` runs the whole path on 1-2 H100s: on the real Inkling 2 Mini, and on a small random Ergo with the real architecture.
+
 ## ComfyUI
 
 GCMP works inside ComfyUI on any model ComfyUI supports (SD1.5, SDXL, Flux, Wan, Qwen-Image and

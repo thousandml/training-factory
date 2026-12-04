@@ -16,6 +16,7 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
     root = Path(path)
     quant = root / 'quantization_data'
     index = json.loads((quant / 'cq_shards.json').read_text())
+    index_all = index
     if index.get('format') != 'cq_safetensors_shards_v1':
         raise ValueError('Convert to cq_safetensors_shards_v1 before training')
     names = set(json.loads((quant / '_layers.json').read_text()))
@@ -25,6 +26,9 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
     if set(mapping) - names:
         raise ValueError('Mapping contains unknown record names')
     model, cfg = causal_lm_skeleton(root, trust_remote_code=trust_remote_code, text_only=text_only)
+    # Routed MoE experts: one CQ record per expert, served by cq_experts (not plan_records).
+    import cq_experts
+    index, expert_groups = cq_experts.split_expert_records(index)
     dmap = None
     if split_model:
         import multi_gpu
@@ -67,6 +71,21 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
             setattr(model.get_submodule(parent_name) if parent_name else model, attr, new)
             destinations.add(name)
         print(f"CQ {record_name} -> {list(zip(plan['destinations'], plan['slices']))}")
+    def expert_linear(record_name, module_name):
+        location = index_all['layers'][record_name]
+        shard = root / location['filename']
+        if not shard.is_file():
+            shard = quant / location['filename']
+        m, n = cq_experts.record_shape(location)
+        with safe_open(str(shard), framework='pt', device='cpu') as f:
+            rec = {k: f.get_tensor(v) for k, v in location['tensor_keys'].items()}
+        layer = CQLinear(n, m, pack_record(rec, [m, n]), device=device_of(module_name))
+        layer.cq_record = record_name
+        return layer
+    expert_sources = cq_experts.install(model, expert_groups, expert_linear) if expert_groups else set()
+    if expert_sources:
+        print(f'CQ experts: {len(expert_groups)} expert tensors in {len(expert_sources) // 2} MoE layers '
+              f'({sum(len(g) for g in expert_groups.values())} CQ records)')
     model._cq_load_report = plans
     residual_index = root / 'model.safetensors.index.json'
     if residual_index.exists():
@@ -84,6 +103,8 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
         with safe_open(str(root / filename), framework='pt', device='cpu') as f:
             for key in f.keys():
                 if key.endswith('.weight') and key[:-7] in destinations:
+                    continue
+                if expert_sources and cq_experts.is_replaced(key, expert_sources):
                     continue
                 destination = resolve_residual(key, residual_targets, text_only=text_only)
                 if destination is None:

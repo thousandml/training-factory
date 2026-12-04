@@ -20,6 +20,12 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
     if len(names) != len(set(names)) or set(names) != set(index['layers']):
         raise ValueError('Manifest duplicates or shard-index mismatch')
     model, cfg = causal_lm_skeleton(root, text_only=text_only, trust_remote_code=trust_remote_code)
+    import cq_experts
+    index_all = index
+    index, expert_groups = cq_experts.split_expert_records(index)
+    expert_plans = cq_experts.plan_banks(model, expert_groups) if expert_groups else []
+    expert_sources = {src for _, w1, w2, _ in expert_plans for src in (w1, w2)}
+    expert_param_names = set(expert_sources)
     linears = {n: [m.out_features,m.in_features] for n,m in model.named_modules() if isinstance(m,torch.nn.Linear)}
     mapping = json.loads(Path(mapping_path).read_text()) if mapping_path else {}
     plans = plan_records(text_only_index(index, linears, text_only=text_only),linears,mapping, skip_unmodeled_auxiliary=text_only)
@@ -49,6 +55,14 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
                 if any(d != 1 for d in shape) or view.get_dtype() not in ('F16','BF16','F32','F64'):
                     raise ValueError(f"{plan['record']}: invalid {scale} header")
         plan['verified_shard'] = str(shard)
+    for group in expert_groups.values():
+        for record in group.values():
+            loc = index_all['layers'][record]
+            m, n = cq_experts.record_shape(loc)
+            if m <= 0 or n <= 0 or m % 2:
+                raise ValueError(f'{record}: unsupported expert geometry [{m}, {n}]')
+            if not ((root / loc['filename']).is_file() or (root / 'quantization_data' / loc['filename']).is_file()):
+                raise ValueError(f'{record}: missing shard {loc["filename"]}')
     residual_index = root / 'model.safetensors.index.json'
     files = sorted(set(json.loads(residual_index.read_text())['weight_map'].values())) if residual_index.exists() else ['model.safetensors']
     parameters = dict(model.named_parameters(remove_duplicate=False))
@@ -61,6 +75,8 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
             for name in f.keys():
                 if name.endswith('.weight') and name[:-7] in quantized:
                     continue
+                if expert_sources and cq_experts.is_replaced(name, expert_sources):
+                    continue
                 destination = resolve_residual(name, targets, text_only=text_only)
                 if destination is None:
                     continue
@@ -72,11 +88,12 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
                 loaded.add(destination)
                 covered_alias_ids.add(id(targets[destination]))
     missing = [n for n,t in parameters.items() if not (n.endswith('.weight') and n[:-7] in quantized)
-               and n not in loaded and id(t) not in covered_alias_ids]
+               and n not in loaded and id(t) not in covered_alias_ids and n not in expert_param_names]
     if missing:
         raise ValueError(f'Missing residual parameters: {missing[:30]}')
     return {'status':'headers_and_mapping_verified', 'model_type':cfg.model_type,
-            'records':len(plans),'hf_quantized_projections':len(quantized),
+            'records':len(plans), 'moe_expert_layers':len(expert_plans),
+            'expert_records':sum(len(g) for g in expert_groups.values()),'hf_quantized_projections':len(quantized),
             'residual_tensors':len(loaded),'plans':plans,
             'note':'Header/layout audit only; CUDA numerical parity and vLLM LoRA support are separate tests.'}
 

@@ -49,7 +49,9 @@ def parse_args(argv=None, adapter=None):
         p.add_argument('--adapter', choices=['lora', 'gcmp', 'vera'], required=True)
     p.add_argument('--dtype', choices=sorted(DTYPES), default=None,
                    help='default: bfloat16 if supported, else float16')
-    p.add_argument('--targets', default=','.join(TARGETS))
+    p.add_argument('--targets', default='auto',
+                   help='comma-separated projections (leaf names or dotted suffixes like q_proj.linear); '
+                        'auto: the architecture default (see model_presets.py)')
     p.add_argument('--max-length', type=int, default=512)
     p.add_argument('--max-steps', type=int, default=500)
     p.add_argument('--batch-size', type=int, default=2)
@@ -91,7 +93,10 @@ def parse_args(argv=None, adapter=None):
         a.adapter = adapter
     if a.dtype is None:
         a.dtype = 'bfloat16' if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else 'float16'
-    a.targets = [t for t in a.targets.split(',') if t]
+    import model_presets
+    a.model_type = model_presets.model_type_of(a.model)
+    a.targets = model_presets.parse_targets(a.targets, a.model_type)
+    print(f'Adapter targets ({a.model_type or "unknown architecture"}): {a.targets}')
     return a
 
 
@@ -114,8 +119,9 @@ def load_16bit(a, mode='single'):
     if quantized or getattr(model, 'is_quantized', False):
         raise RuntimeError(f'Expected a full-precision base, found quantized layers: {quantized[:3]}; '
                            'use train_unsloth_nf4.py for 4-bit checkpoints')
+    import model_presets
     dtypes = {m.weight.dtype for n, m in model.named_modules()
-              if isinstance(m, torch.nn.Linear) and n.split('.')[-1] in a.targets}
+              if isinstance(m, torch.nn.Linear) and model_presets.matches(n, a.targets)}
     gib = sum(p.numel() * p.element_size() for p in model.parameters()) / 2**30
     print(f'Loaded {a.dtype} base: target weight dtypes {sorted(map(str, dtypes))}, ~{gib:.1f} GiB of weights')
     return model, tokenizer
@@ -145,9 +151,8 @@ def attach_lora(model, a):
 def attach_vera(model, a):
     """PEFT VeRA on the same language-model projections LoRA/GCMP train (vision tower excluded)."""
     from peft import VeraConfig, get_peft_model
-    names = [n for n, m in model.named_modules()
-             if isinstance(m, torch.nn.Linear) and n.split('.')[-1] in a.targets
-             and not any(v in n for v in ('visual', 'vision'))]
+    import model_presets
+    names = model_presets.target_module_names(model, a.targets)
     if not names:
         raise RuntimeError(f'No target projections {a.targets} found for VeRA')
     cfg = VeraConfig(r=a.vera_rank, target_modules=names, vera_dropout=0.0,

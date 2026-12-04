@@ -18,6 +18,11 @@ import pathlib
 import re
 import torch
 
+try:
+    from lib.utils import model_layouts as _model_layouts
+except ImportError:  # imported as a top-level module
+    import model_layouts as _model_layouts
+
 from safetensors import safe_open
 from huggingface_hub import snapshot_download
 
@@ -299,6 +304,7 @@ EXCLUDE_NAME_TOKENS = (
 
 FUSED_EXPERT_TENSOR_SUFFIXES = (
     ".mlp.experts.gate_up_proj",
+    ".mlp.experts.up_proj",      # non-gated experts (Ergo)
     ".mlp.experts.down_proj",
 )
 
@@ -521,6 +527,7 @@ def discover_native_vllm_quantization_targets_from_state(
     state: "StreamingSafeTensorState",
     exclude_patterns: list[str],
     verbose: bool = True,
+    model_type: str = "",
 ) -> list[QuantizationTarget]:
     """Discover CQ targets using native-vLLM packed module names.
 
@@ -711,6 +718,10 @@ def discover_native_vllm_quantization_targets_from_state(
             )
         elif len(entry.shape) == 3:
             num_experts, out_features, in_features = entry.shape
+            in_out = _model_layouts.experts_in_out(model_type, entry.name)
+            if in_out:
+                # Stored [experts, in, out]: quantize each expert as its [out, in] transpose.
+                out_features, in_features = in_features, out_features
             expert_numel = int(out_features) * int(in_features)
             for expert_idx in range(int(num_experts)):
                 targets.append(
@@ -722,6 +733,7 @@ def discover_native_vllm_quantization_targets_from_state(
                         matrix_shape=(int(out_features), int(in_features)),
                         numel=expert_numel,
                         kind="native_vllm_expert_3d",
+                        transpose_source=in_out,
                     )
                 )
 
@@ -925,6 +937,8 @@ def _get_target_weight_from_state(
             dtype=None,
         )
         weight = source if target.slice_index is None else source[target.slice_index]
+        if target.transpose_source:
+            weight = weight.t()   # stored [in, out] (e.g. Ergo experts)
         if weight.ndim != 2:
             raise RuntimeError(
                 f"Resolved target is not 2D: "
@@ -2462,11 +2476,17 @@ class CQModelWrapper(nn.Module):
                 flush=True,
             )
 
+        model_excludes = _model_layouts.extra_excludes(model_type)
+        if model_excludes:
+            exclude_patterns = list(exclude_patterns) + model_excludes
+            if verbose:
+                print(f"[CQ] {model_type}: also keeping {model_excludes} in full precision", flush=True)
         if native_vllm_layout:
             targets = discover_native_vllm_quantization_targets_from_state(
                 state,
                 exclude_patterns=exclude_patterns,
                 verbose=verbose,
+                model_type=model_type,
             )
         else:
             targets = discover_quantization_targets_from_state(

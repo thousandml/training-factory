@@ -9,6 +9,10 @@ try:
     from transformers import AutoModelForImageTextToText
 except ImportError:
     AutoModelForImageTextToText = None
+try:  # Inkling 2 registers only here
+    from transformers import AutoModelForMultimodalLM
+except ImportError:
+    AutoModelForMultimodalLM = None
 import torch
 
 
@@ -26,7 +30,8 @@ def causal_lm_skeleton(root, *, trust_remote_code=False, text_only=False):
     for candidate in attempts:
         if hasattr(candidate, 'quantization_config'):
             del candidate.quantization_config
-        constructors = [AutoModelForCausalLM] if text_only else ([AutoModelForImageTextToText] if AutoModelForImageTextToText else []) + [AutoModelForCausalLM]
+        constructors = [AutoModelForCausalLM] if text_only else (
+            [c for c in (AutoModelForImageTextToText, AutoModelForMultimodalLM) if c is not None] + [AutoModelForCausalLM])
         for constructor in constructors:
             try:
                 with init_empty_weights():

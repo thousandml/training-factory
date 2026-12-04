@@ -42,7 +42,19 @@ def load_cq_manifest(cq_dir: Path) -> list[str]:
         return json.load(f)
 
 
+# Architectures whose CQ records keep Transformers' own names end to end (no Qwen-style
+# language_model.model.* runtime rewriting). Their serving bridge maps names itself.
+KEEP_HF_NAMES_FAMILIES = {"ergo", "inkling2_loop", "inkling2"}
+_CQ_KEEP_HF_NAMES = False
+
+
 def detect_multimodal_target(cq_dir: Path) -> bool:
+    global _CQ_KEEP_HF_NAMES
+    _CQ_KEEP_HF_NAMES = get_cq_model_family(cq_dir) in KEEP_HF_NAMES_FAMILIES
+    return _detect_multimodal_target(cq_dir)
+
+
+def _detect_multimodal_target(cq_dir: Path) -> bool:
     """Detect multimodal wrapper from the actual top-level HF config.
 
     Supports Qwen3.5 and Qwen4Exp-style ConditionalGeneration models.
@@ -96,6 +108,8 @@ def cq_layer_name_to_runtime(
     text namespace or an already-normalized runtime namespace.
     """
     name = str(layer_name)
+    if _CQ_KEEP_HF_NAMES:
+        return name
 
     if not multimodal:
         mm_body = "model.language_model.model."
@@ -869,6 +883,8 @@ def hf_key_to_native_vllm_key(
     Qwen4Exp), preserve the original multimodal language/vision namespaces.
     For text-only serving, remove the language_model wrapper and drop vision.
     """
+    if _CQ_KEEP_HF_NAMES:
+        return key
     if multimodal:
         if key.startswith("model.visual."):
             return key

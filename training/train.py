@@ -21,7 +21,9 @@ def main():
     p.add_argument('--output', default='outputs/cq-lora')
     p.add_argument('--layer-map')
     p.add_argument('--text-only', action='store_true', help='Exclude absent vision/audio/MTP CQ records from text-only CausalLM')
-    p.add_argument('--targets', default='q_proj,k_proj,v_proj,o_proj,gate_proj,up_proj,down_proj')
+    p.add_argument('--targets', default='auto',
+                   help='comma-separated projections (leaf names or dotted suffixes like q_proj.linear); '
+                        'auto: the architecture default (see model_presets.py)')
     p.add_argument('--adapter', choices=['gcmp', 'lora'], default='gcmp',
                    help='gcmp: CQ GCMP adapter (default, LoRA replacement); lora: PEFT LoRA')
     p.add_argument('--gcmp-scale', type=float, default=1.0,
@@ -76,11 +78,13 @@ def main():
     configure_backend(a.kernel_module, a.kernel_backend)
     model = load_model(a.model, a.layer_map, a.trust_remote_code, text_only=a.text_only,
                        split_model=(mode == 'split'))
-    targets = a.targets.split(',')
+    import model_presets
+    targets = model_presets.parse_targets(a.targets, model_presets.model_type_of(a.model))
+    print(f'Adapter targets: {targets}')
     from cq_linear import CQLinear, CQOutputSlice
     matched = [n for n, m in model.named_modules()
                if isinstance(m, (torch.nn.Linear, CQLinear, CQOutputSlice))
-               and n.split('.')[-1] in targets]
+               and model_presets.matches(n, targets, skip_towers=False)]
     if not matched:
         raise ValueError(f'No adapter targets matched {targets}; verify the projection names')
     # Require a padded-layout tiled VJP for nonaligned CQ matrices.
@@ -110,7 +114,8 @@ def main():
     load_report = model._cq_load_report
     if a.adapter == 'gcmp':
         import gcmp
-        gcmp.inject_gcmp(model, targets, scale=a.gcmp_scale)
+        gcmp.inject_gcmp(model, model_presets.leaf_names(targets), scale=a.gcmp_scale,
+                         include=model_presets.include_fn(targets, skip_towers=False))
         # Checkpointed blocks need a grad-requiring input when every base
         # weight (including embeddings) is frozen.
         model.enable_input_require_grads()

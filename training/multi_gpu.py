@@ -63,6 +63,9 @@ def use_unsloth(argv):
         return False
     if loader != 'auto':
         return loader == 'unsloth'
+    import model_presets
+    if model_presets.model_type_of(_arg_value(argv, '--model')) in model_presets.NO_UNSLOTH:
+        return False   # architectures Unsloth does not load
     return world_size() == 1
 
 
@@ -349,13 +352,10 @@ def load_hf(name, *, dtype, mode, nf4=False, max_length=None, trust_remote_code=
     nf4: load in bitsandbytes NF4 (a prequantized NF4 checkpoint loads as is; a 16-bit one is
     quantized on load). Returns (model, tokenizer).
     """
-    from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
-    try:
-        from transformers import AutoModelForImageTextToText
-    except ImportError:
-        AutoModelForImageTextToText = None
+    from transformers import AutoConfig, AutoTokenizer, BitsAndBytesConfig
+    import model_presets
     config = AutoConfig.from_pretrained(name, trust_remote_code=trust_remote_code)
-    loaders = [AutoModelForCausalLM] + ([AutoModelForImageTextToText] if AutoModelForImageTextToText else [])
+    loaders = model_presets.loader_classes(getattr(config, 'model_type', ''))
     kwargs = {'torch_dtype': dtype, 'trust_remote_code': trust_remote_code}
     if nf4 and getattr(config, 'quantization_config', None) is None:
         kwargs['quantization_config'] = BitsAndBytesConfig(
@@ -437,10 +437,8 @@ def attach_lora_hf(model, targets, *, rank, alpha, dropout=0.0, use_rslora=False
     if quantized:
         model = prepare_model_for_kbit_training(model, use_gradient_checkpointing=True,
                                                 gradient_checkpointing_kwargs={'use_reentrant': False})
-    towers = {'visual', 'vision', 'vision_tower', 'vision_model', 'audio', 'audio_tower', 'audio_model'}
-    names = [n for n, m in model.named_modules()
-             if n.split('.')[-1] in targets and towers.isdisjoint(n.split('.'))
-             and (isinstance(m, torch.nn.Linear) or type(m).__name__ in ('Linear4bit', 'Linear8bitLt'))]
+    import model_presets
+    names = model_presets.target_module_names(model, targets)
     if not names:
         raise RuntimeError(f'No target projections {targets} found for LoRA')
     torch.manual_seed(seed)

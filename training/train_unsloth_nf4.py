@@ -220,10 +220,12 @@ def attach_gcmp(model, tokenizer, a):
         if hasattr(FastModel, 'for_training'):
             FastModel.for_training(model)
     model.requires_grad_(False)
-    towers = {'visual', 'vision', 'vision_tower', 'vision_model', 'audio', 'audio_tower', 'audio_model'}
-    # Language layers only, matching LoRA's finetune_vision_layers=False.
-    gcmp.inject_gcmp(model, getattr(a, 'targets', TARGETS), scale=a.gcmp_scale, allow_dense=True,
-                     include=lambda name: towers.isdisjoint(name.split('.')))
+    import model_presets
+    targets = getattr(a, 'targets', None) or TARGETS
+    # Language layers only, matching LoRA's finetune_vision_layers=False. Dotted targets
+    # (e.g. q_proj.linear) are matched on the full name.
+    gcmp.inject_gcmp(model, model_presets.leaf_names(targets), scale=a.gcmp_scale, allow_dense=True,
+                     include=model_presets.include_fn(targets))
     model.enable_input_require_grads()
     print(gcmp.trainable_summary(model))
     tok = getattr(tokenizer, 'tokenizer', tokenizer)
@@ -270,7 +272,14 @@ def main():
                         'Hugging Face loading. For data parallel, launch with torchrun instead.')
     p.add_argument('--loader', choices=['auto', 'unsloth', 'hf'], default='auto',
                    help='auto: Unsloth on one GPU, Hugging Face with --split-model or torchrun')
+    p.add_argument('--targets', default='auto',
+                   help='comma-separated projections (leaf names or dotted suffixes like q_proj.linear); '
+                        'auto: the architecture default (see model_presets.py)')
     a = p.parse_args()
+    import model_presets
+    a.model_type = model_presets.model_type_of(a.model)
+    a.targets = model_presets.parse_targets(a.targets, a.model_type)
+    print(f'Adapter targets ({a.model_type or "unknown architecture"}): {a.targets}')
     mode = multi_gpu.setup(a.split_model)
 
     if multi_gpu.is_main():
@@ -314,7 +323,7 @@ def main():
     print(f'Confirmed {n_bnb} bitsandbytes NF4 Linear4bit modules')
 
     if a.adapter == 'lora' and not USE_UNSLOTH:
-        model = multi_gpu.attach_lora_hf(model, TARGETS, rank=a.lora_rank, alpha=a.lora_alpha or a.lora_rank,
+        model = multi_gpu.attach_lora_hf(model, a.targets, rank=a.lora_rank, alpha=a.lora_alpha or a.lora_rank,
                                          quantized=True, seed=a.seed)
     elif a.adapter == 'lora':
         model = FastModel.get_peft_model(
@@ -322,7 +331,7 @@ def main():
             r=a.lora_rank,
             lora_alpha=a.lora_alpha or a.lora_rank,
             lora_dropout=0,
-            target_modules=TARGETS,
+            target_modules=a.targets,
             bias='none',
             use_gradient_checkpointing='unsloth',
             random_state=a.seed,
@@ -372,7 +381,7 @@ def main():
         lora_fields = ({'rank': a.lora_rank, 'alpha': a.lora_alpha or a.lora_rank, 'dropout': 0} if a.adapter == 'lora'
                        else {'rank': None, 'alpha': None, 'dropout': None, 'gcmp_scale': a.gcmp_scale})
         json.dump({'model': a.model, 'quantization': 'bnb_nf4_prequantized',
-                   'adapter': a.adapter, 'targets': TARGETS, **lora_fields,
+                   'adapter': a.adapter, 'targets': a.targets, **lora_fields,
                    'train_data': a.train_data, 'eval_data': a.eval_data,
                    'max_length': a.max_length, 'seed': a.seed,
                    'max_steps': a.max_steps, 'batch_size': a.batch_size, 'grad_accum': a.grad_accum,
