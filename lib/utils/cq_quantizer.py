@@ -2563,7 +2563,9 @@ class CQModelWrapper(nn.Module):
         # GPU, same --output-dir). Shard processes never touch _layers.json; a final run
         # without CQ_SHARD resumes every saved record and writes the manifest.
         shard_spec = os.environ.get("CQ_SHARD", "").strip()
-        self._cq_shard_mode = bool(shard_spec)
+        # CQ_SKIP_INDEX=1: several processes share one output folder; none of them writes
+        # _layers.json (the caller rebuilds it once at the end).
+        self._cq_shard_mode = bool(shard_spec) or os.environ.get("CQ_SKIP_INDEX") == "1"
         if shard_spec:
             import zlib
             shard_i, shard_n = (int(x) for x in shard_spec.split("/"))

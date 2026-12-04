@@ -88,13 +88,55 @@ def quantize_folder(folder, output, device, verbose):
 
     cfg = AutoConfig.from_pretrained(folder)
     wrapper = CQModelWrapper(Shell(cfg))
-    stats, _ = wrapper.quantize_model_layer_by_layer(
-        model_name=folder, exclude_patterns=None, verbose=verbose, device=device,
-        save_path=output, save_incremental=True, native_vllm_layout=True)
+    try:
+        stats, _ = wrapper.quantize_model_layer_by_layer(
+            model_name=folder, exclude_patterns=None, verbose=verbose, device=device,
+            save_path=output, save_incremental=True, native_vllm_layout=True)
+    except RuntimeError as exc:
+        if 'No quantization targets' not in str(exc):
+            raise
+        return {'quantized_targets': 0}, set()   # e.g. a shard holding only embeddings: all kept as is
+    errors = stats.get('skipped_targets') or stats.get('skipped') or 0
+    if errors:
+        raise RuntimeError(f'{errors} matrices failed to quantize in {folder}; see the log above')
     covered = set()
     for t in getattr(wrapper, 'last_targets', []):
         covered.update(t.all_source_keys())
     return stats, covered
+
+
+def expected_records(keys):
+    """Every CQ record name this checkpoint can produce (2-D weights and one per expert)."""
+    names = []
+    for key, shape in keys.items():
+        base = key[:-7] if key.endswith('.weight') else key
+        if len(shape) == 2:
+            names.append(base)
+        elif len(shape) == 3:
+            names.extend(f'{base}.expert_{e:04d}' for e in range(int(shape[0])))
+    return names
+
+
+def rebuild_layers_index(output, keys):
+    """Write quantization_data/_layers.json from the records actually on disk (.pt files and
+    records already merged into cq_shards.json). Returns (records, unknown .pt files)."""
+    qdir = os.path.join(output, 'quantization_data')
+    by_file = {n.replace('.', '_').replace('/', '_'): n for n in expected_records(keys)}
+    names, unknown = [], []
+    merged = os.path.join(output, 'cq_shards.json')
+    if os.path.isfile(merged):
+        names.extend(json.load(open(merged))['layers'])
+    for f in sorted(os.listdir(qdir)) if os.path.isdir(qdir) else []:
+        if f.endswith('.pt'):
+            name = by_file.get(f[:-3])
+            (names.append(name) if name else unknown.append(f))
+    names = list(dict.fromkeys(names))
+    os.makedirs(qdir, exist_ok=True)
+    tmp = os.path.join(qdir, f'_layers.json.{os.getpid()}.tmp')
+    with open(tmp, 'w') as fh:
+        json.dump(names, fh, indent=2)
+    os.replace(tmp, os.path.join(qdir, '_layers.json'))
+    return names, unknown
 
 
 def merge(output, residual_src, repo_id, final=False, upload=False):
@@ -147,6 +189,7 @@ def main():
     repo_id = a.repo_id or f'local/{os.path.basename(os.path.abspath(a.output))}'
     sharded = a.gpu_count > 1
     if sharded:
+        os.environ['CQ_SKIP_INDEX'] = '1'   # the processes share one folder; the index is rebuilt at the end
         os.environ['CUDA_VISIBLE_DEVICES'] = os.environ.get('CUDA_VISIBLE_DEVICES', str(a.gpu_index))
     mine = [(i, n) for i, n in enumerate(files) if not sharded or i % a.gpu_count == a.gpu_index]
     log(f'{model_type}: {len(files)} source shards, {len(mine)} for this process')
@@ -189,6 +232,7 @@ def main():
             f'({stats.get("quantized_targets")} new CQ records)')
         since_merge += 1
         if not sharded and since_merge >= a.merge_every:
+            rebuild_layers_index(a.output, keys)
             merge(a.output, residual_src, repo_id)
             since_merge = 0
 
@@ -214,6 +258,10 @@ def main():
                 'chat_template.json'):
             shutil.copy(os.path.join(source.meta, extra), residual_src)
     log(f'all shards quantized; residual source has {len(weight_map)} full-precision tensors')
+    names, unknown = rebuild_layers_index(a.output, keys)
+    log(f'CQ records on disk: {len(names)}' + (f'; {len(unknown)} unrecognized .pt files, e.g. {unknown[:3]}' if unknown else ''))
+    if unknown:
+        raise SystemExit('unrecognized CQ record files; not merging')
     merge(a.output, residual_src, repo_id, final=True, upload=bool(a.repo_id))
     log(f'finished: {a.output}' + (f' uploaded to {a.repo_id}' if a.repo_id else ''))
 
