@@ -184,6 +184,7 @@ def fix_gpu_count(args, mode):
     """In one process the Trainer wraps the model in nn.DataParallel when it sees several GPUs,
     which GCMP and CQ layers do not support. Outside --split-model that means: train on one GPU
     (use torchrun for data parallel)."""
+    _ = args.device  # set up the devices first: that step would reset the GPU count afterwards
     if mode == 'split':
         # The model is spread over the GPUs; never let the Trainer add DataParallel on top.
         args._n_gpu = 1
@@ -212,8 +213,9 @@ def split_device_map(model, n_gpus=None):
     """Place a (meta) model over n_gpus GPUs: {module name: GPU index}.
 
     The repeated layers are cut into contiguous groups of about equal size, one per GPU, in
-    order. Everything before them (embeddings, vision tower) goes on the first GPU, everything
-    after (final norm, output layer) on the last; a tied output layer stays with the embeddings.
+    order. Everything outside them (embeddings, vision tower, final norm, output layer) goes on
+    the first GPU, so the logits, labels and loss all live where the batch arrives (trainers
+    divide the loss by a token count kept on the first GPU).
     Balanced by parameter count, so it holds for any dtype (e.g. CQ 4-bit layers).
     """
     n = max(1, int(n_gpus or torch.cuda.device_count()))
@@ -241,12 +243,12 @@ def split_device_map(model, n_gpus=None):
         else:
             post += t.numel()
     total = pre + sum(sizes) + post
-    dmap, done = {}, pre
+    dmap, done = {}, pre + post         # GPU 0 starts with the embeddings and the output layer
     for i, size in enumerate(sizes):
         middle = done + size / 2
         dmap[f'{blocks}.{i}'] = min(n - 1, int(middle * n / total)) if total else 0
         done += size
-    side_gpu = {'pre': 0, 'post': n - 1}
+    side_gpu = {'pre': 0, 'post': 0}
     resolved = {}
     for owner, where in owners:
         if where in side_gpu:
@@ -339,7 +341,17 @@ def load_hf(name, *, dtype, mode, nf4=False, max_length=None, trust_remote_code=
                 del meta
             else:
                 kwargs['device_map'] = local_device_map()
-            model = cls.from_pretrained(name, **kwargs)
+            try:
+                model = cls.from_pretrained(name, **kwargs)
+            except RuntimeError as exc:
+                if mode != 'split' or 'conversion' not in str(exc):
+                    raise
+                # Some quantized loads reject an explicit per-block map; let accelerate place the
+                # model, then move the final norm and output layer to the first GPU.
+                print(f'multi-GPU: explicit split rejected ({str(exc)[:120]}); using balanced placement')
+                kwargs['device_map'] = 'balanced'
+                model = cls.from_pretrained(name, **kwargs)
+                _outputs_to_first_gpu(model)
             break
         except (ValueError, KeyError) as exc:
             errors.append(f'{cls.__name__}: {exc}')
@@ -359,6 +371,29 @@ def load_hf(name, *, dtype, mode, nf4=False, max_length=None, trust_remote_code=
         pin_layer_devices(model, {k: v for k, v in dmap.items() if isinstance(v, int)})
     return model, tokenizer
 
+
+
+def _outputs_to_first_gpu(model):
+    """Move the modules after the layer list (final norm, output layer) to GPU 0, so logits,
+    labels and the token count used by the loss are all on the first GPU."""
+    from accelerate.hooks import AlignDevicesHook, add_hook_to_module, remove_hook_from_module
+    dmap = dict(getattr(model, 'hf_device_map', {}) or {})
+    blocks = _block_list(model)
+    seen_blocks, post = False, []
+    for name, _ in model.named_modules():
+        if name == blocks or name.startswith(blocks + '.'):
+            seen_blocks = True
+        elif seen_blocks and name in dmap and dmap[name] != 0:
+            post.append(name)
+    for name in post:
+        module = model.get_submodule(name)
+        remove_hook_from_module(module, recurse=True)
+        module.to('cuda:0')
+        add_hook_to_module(module, AlignDevicesHook(execution_device=0, io_same_device=False))
+        dmap[name] = 0
+    model.hf_device_map = dmap
+    if post and is_main():
+        print(f'multi-GPU: moved {post} to GPU 0')
 
 def attach_lora_hf(model, targets, *, rank, alpha, dropout=0.0, use_rslora=False, quantized=False, seed=42):
     """PEFT LoRA on the language-model projections (vision towers excluded)."""

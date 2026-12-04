@@ -50,10 +50,14 @@ def test_split_is_balanced_and_ordered(n):
     assert set(dmap.values()) == set(range(n)), dmap
     layer_gpus = [multi_gpu.device_for(f'model.layers.{i}.self_attn.q_proj', dmap).index for i in range(8)]
     assert layer_gpus == sorted(layer_gpus)                      # blocks in order, GPU by GPU
-    counts = [layer_gpus.count(g) for g in range(n)]
-    assert max(counts) - min(counts) <= 2, counts                # roughly even
+    # balanced by size: GPU totals differ by at most about one block plus the output layer
+    totals = [0] * n
+    for name, p in model.named_parameters():
+        totals[multi_gpu.device_for(name, dmap).index] += p.numel()
+    block = sum(p.numel() for p in model.model.layers[0].parameters())
+    assert max(totals) - min(totals) <= block + model.lm_head.weight.numel(), totals
     assert multi_gpu.device_for('model.embed_tokens.weight', dmap).index == 0
-    assert multi_gpu.device_for('lm_head.weight', dmap).index == n - 1
+    assert multi_gpu.device_for('lm_head.weight', dmap).index == 0
     # every parameter is covered
     for name, _ in model.named_parameters():
         multi_gpu.device_for(name, dmap)
@@ -98,7 +102,7 @@ def test_split_tied_embeddings_and_bigger_model():
     counts = [gpus.count(g) for g in range(4)]
     assert gpus == sorted(gpus) and min(counts) >= 4, counts  # GPU 0 also holds the embeddings
     assert dmap['lm_head'] == dmap['model.embed_tokens'] == 0   # tied output stays with embeddings
-    assert dmap['model.norm'] == 3
+    assert dmap['model.norm'] == 0
     print('layers per GPU:', counts)
 
 

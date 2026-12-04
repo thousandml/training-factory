@@ -34,9 +34,15 @@ def install_nonfinite_gradient_guards(model):
         grads = [(name, p.grad) for name, p in params if p.grad is not None]
         if not grads or not any(id(p) in owned for group in optimizer.param_groups for p in group['params']):
             return
-        bad = torch.stack([~torch.isfinite(g).all() for _, g in grads])
-        if bad.any().item():
-            names = [name for (name, _), b in zip(grads, bad.tolist()) if b]
+        names = []
+        by_device = {}  # a model split over GPUs has gradients on several devices
+        for name, g in grads:
+            by_device.setdefault(g.device, []).append((name, g))
+        for group in by_device.values():
+            bad = torch.stack([~torch.isfinite(g).all() for _, g in group])
+            if bad.any().item():
+                names += [name for (name, _), b in zip(group, bad.tolist()) if b]
+        if names:
             raise FloatingPointError(
                 f'Nonfinite adapter gradient in {names[:5]}{" ..." if len(names) > 5 else ""} '
                 f'({len(names)} tensors); aborting before optimizer step. '
