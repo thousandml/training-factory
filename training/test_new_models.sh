@@ -8,7 +8,8 @@
 # The full Ergo (1.1T parameters, 2.2 TB in BF16) needs about 8x H200 to quantize and serve, so
 # the Ergo test builds a small random Ergo with the same layer types and checkpoint layout and
 # runs every step on it: convert -> CQ quantize -> CQ GCMP training -> 16-bit GCMP training -> serving.
-# Options: WORK (default /workspace/new_models), STEPS (20).
+# Options: WORK (default /workspace/new_models), STEPS (20), SKIP_16BIT=1 (skip the 16-bit and NF4
+# runs, which need ~50 GB of GPU memory for Inkling 2 Mini: everything else fits on an A40).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 REPO=$PWD
@@ -43,10 +44,12 @@ pipeline() {  # name, BF16 folder
 r = inspect('$cq'); print(json.dumps({k: v for k, v in r.items() if k != 'plans'}, indent=1))"
   (cd training && step "${name}_cq_gcmp" python train.py --model "$cq" --data "$DATA" --max-steps "$STEPS" \
        --batch-size 1 --grad-accum 4 --adapter gcmp --output "$WORK/runs/${name}_cq_gcmp") || true
+  if [[ ${SKIP_16BIT:-0} == 1 ]]; then echo "### ${name}_bf16_gcmp / ${name}_nf4_gcmp: skipped (SKIP_16BIT=1)"; else
   (cd training && step "${name}_bf16_gcmp" python train_unsloth_16bit_gcmp.py --model "$bf16" --train-data "$DATA" \
        --max-steps "$STEPS" --batch-size 1 --grad-accum 4 --save-steps 1000 --output "$WORK/runs/${name}_bf16_gcmp") || true
   (cd training && step "${name}_nf4_gcmp" python train_unsloth_nf4.py --adapter gcmp --model "$bf16" --train-data "$DATA" \
        --max-steps "$STEPS" --batch-size 1 --grad-accum 4 --save-steps 1000 --output "$WORK/runs/${name}_nf4_gcmp") || true
+  fi
   # Serve the CQ model with the CQ-trained adapter and ask one question.
   (cd training && python serve_cq_hf.py --model "$cq" --adapter "$WORK/runs/${name}_cq_gcmp" \
        --port 8011 > "$WORK/logs/${name}_serve.log" 2>&1 &
