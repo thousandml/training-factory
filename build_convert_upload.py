@@ -961,6 +961,14 @@ def write_residual_checkpoint_streaming(
     shards = find_safetensors(base_dir)
     print("Base shards:", len(shards))
 
+    # Every key in the base checkpoint. A per-shard source (tools/quantize_by_shard.py) stores a
+    # partly quantized MoE tensor as a zero-size placeholder plus only its unquantized experts
+    # (`<key>.expert_####.weight`), so the build can check those slices exist.
+    base_keys: set[str] = set()
+    for shard in shards:
+        with safe_open(shard, framework="pt", device="cpu") as f:
+            base_keys.update(f.keys())
+
     total_shards = len(shards)
 
     # Remove stale residual output from a previous successful/partial build.
@@ -1039,6 +1047,27 @@ def write_residual_checkpoint_streaming(
                     #   + only missing expert slices as 2-D fallback keys.
                     # ------------------------------------------------------
                     partial = partially_covered_fused.get(key)
+                    if partial is not None and tensor.numel() == 0:
+                        # Already sparse in the source: check the slices are exactly the
+                        # experts without a CQ record (they are copied as dense tensors).
+                        missing = {int(x) for x in partial.get("missing", [])}
+                        prefix = f"{key}.expert_"
+                        present = {
+                            int(k[len(prefix):len(prefix) + 4])
+                            for k in base_keys
+                            if k.startswith(prefix) and k.endswith(".weight")
+                        }
+                        if missing - present or present - missing:
+                            raise RuntimeError(
+                                f"Sparse experts of {key} do not match the CQ records: "
+                                f"no full-precision copy for {sorted(missing - present)[:10]}, "
+                                f"full-precision copy of quantized experts "
+                                f"{sorted(present - missing)[:10]}"
+                            )
+                        shard_state[output_key] = torch.empty(0, dtype=torch.uint8)
+                        placeholder_count += 1
+                        seen_partial.add(key)
+                        continue
                     if partial is not None and tensor.ndim == 3:
                         missing = [
                             int(x)

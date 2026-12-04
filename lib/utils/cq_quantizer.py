@@ -3050,7 +3050,15 @@ class CQModelWrapper(nn.Module):
         # Sanitize layer_name for filename (replace dots and slashes with underscores)
         safe_layer_name = layer_name.replace(".", "_").replace("/", "_")
         layer_file = quant_dir / f"{safe_layer_name}.pt"
-        torch.save({"tensors": layer_tensors, "meta": layer_meta}, layer_file)
+        # Write to a temporary name and rename, so a full disk or a crash never leaves a
+        # truncated record that a resumed run would take as already saved.
+        tmp_file = layer_file.with_name(layer_file.name + f".{os.getpid()}.tmp")
+        try:
+            torch.save({"tensors": layer_tensors, "meta": layer_meta}, tmp_file)
+            os.replace(tmp_file, layer_file)
+        finally:
+            if tmp_file.exists():
+                tmp_file.unlink()
         
         # Keep _layers.json synchronized using an atomic write.
         self._ensure_layer_in_layers_index(save_path, layer_name)

@@ -26,6 +26,7 @@ import argparse
 import gc
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -95,7 +96,7 @@ def quantize_folder(folder, output, device, verbose):
     except RuntimeError as exc:
         if 'No quantization targets' not in str(exc):
             raise
-        return {'quantized_targets': 0, 'rejected': []}, set()   # e.g. only embeddings: all kept as is
+        return {'quantized_targets': 0, 'rejected': [], 'sparse': {}}, set()   # e.g. only embeddings: all kept as is
     # Matrices the quantizer rejected (error above its limit) have no record; their source
     # tensors stay in full precision. A tensor counts as covered only if every record made from
     # it was saved; a partly covered expert tensor is kept whole here, and the final build
@@ -108,16 +109,79 @@ def quantize_folder(folder, output, device, verbose):
         for k in t.all_source_keys():
             by_source.setdefault(k, []).append(t.target_name in saved)
     covered = {k for k, ok in by_source.items() if all(ok)}
+    # Partly covered expert tensors: which experts have no record (kept in full precision).
+    sparse = {}
+    for t in targets:
+        m = EXPERT_RE.search(t.target_name)
+        if t.target_name in saved or not m:
+            continue
+        for k in t.all_source_keys():
+            if not all(by_source[k]) and any(by_source[k]):
+                sparse.setdefault(k, set()).add(int(m.group(1)))
     by_threshold = getattr(wrapper, 'threshold_rejected', {})
     failed = [r for r in rejected if r not in by_threshold]
     if failed:   # errors other than the quality limit: retry the shard rather than keep them dense
         raise RuntimeError(f'{len(failed)} matrices failed to quantize in {folder} (e.g. {failed[:3]}); '
                            'see the log above')
-    stats = dict(stats, rejected=rejected)
+    stats = dict(stats, rejected=rejected, sparse=sparse)
     return stats, covered
 
 
 _MERGED = {}
+EXPERT_RE = re.compile(r'\.expert_(\d{4})$')
+
+
+def sparse_entries(key, tensor, experts):
+    """A partly quantized [E, ...] expert tensor as the build expects it in the residual source:
+    a zero-size placeholder under the original key plus one full-precision tensor per expert
+    that has no CQ record (`<key>.expert_####.weight`). Keeps ~1/256 of the tensor per expert
+    instead of the whole tensor."""
+    out = {key: torch.empty(0, dtype=torch.uint8)}
+    for e in sorted(experts):
+        out[f'{key}.expert_{e:04d}.weight'] = tensor[e].contiguous().clone()
+    return out
+
+
+def compact_residual(residual_src, output):
+    """Rewrite residual-source parts that hold whole partly quantized expert tensors (written
+    before sparse storage) so they keep only the experts without a CQ record."""
+    from safetensors import safe_open
+    from safetensors.torch import save_file
+    freed = 0
+    for part in sorted(os.listdir(residual_src)):
+        if not part.endswith('.safetensors'):
+            continue
+        path = os.path.join(residual_src, part)
+        with safe_open(path, framework='pt', device='cpu') as f:
+            keys = list(f.keys())
+            plan = {}
+            for k in keys:
+                shape = f.get_slice(k).get_shape()
+                if len(shape) != 3:
+                    continue
+                base = k[:-7] if k.endswith('.weight') else k
+                missing = {e for e in range(shape[0]) if not record_saved(output, f'{base}.expert_{e:04d}')}
+                if 0 < len(missing) < shape[0]:
+                    plan[k] = missing
+            if not plan:
+                continue
+            state = {}
+            for k in keys:
+                t = f.get_tensor(k)
+                if k in plan:
+                    kept = sparse_entries(k, t, plan[k])
+                    freed += t.numel() * t.element_size() - sum(v.numel() * v.element_size() for v in kept.values())
+                    state.update(kept)
+                else:
+                    state[k] = t
+        tmp = path + '.tmp'
+        save_file(state, tmp, metadata={'format': 'pt'})
+        os.replace(tmp, path)
+        n = sum(len(v) for v in plan.values())
+        log(f'compacted {part}: {len(plan)} expert tensors -> {n} full-precision experts')
+        del state
+        gc.collect()
+    log(f'compaction done; about {freed / 1e9:.0f} GB of whole expert tensors replaced')
 
 
 def record_saved(output, name):
@@ -219,6 +283,9 @@ def main():
     p.add_argument('--redo-records', help='file listing CQ record names (one per line, extra columns '
                    'ignored): mark the source shards holding them as not done, then exit. Run again '
                    'without it to redo those shards (records already saved are kept)')
+    p.add_argument('--compact-residual', action='store_true',
+                   help='rewrite residual-source parts so partly quantized expert tensors keep only '
+                        'their unquantized experts (run once, with no other copy running), then exit')
     a = p.parse_args()
 
     import convert_to_bf16 as conv
@@ -248,6 +315,9 @@ def main():
     if sharded:
         os.environ['CQ_SKIP_INDEX'] = '1'   # the processes share one folder; the index is rebuilt at the end
         os.environ['CUDA_VISIBLE_DEVICES'] = os.environ.get('CUDA_VISIBLE_DEVICES', str(a.gpu_index))
+    if a.compact_residual:
+        compact_residual(residual_src, a.output)
+        return
     if a.redo_records:
         # Only marks the shards; run again without --redo-records (one or several GPUs) to do them.
         redo_shards(a.redo_records, index_path, files, renamings, converters, keys, base_prefix, progress)
@@ -279,8 +349,16 @@ def main():
             + (f' ({len(unexpected)} unused skipped)' if unexpected else '') + '; quantizing')
         stats, covered = quantize_folder(cur, a.output, a.device, a.verbose)
         from safetensors import safe_open
+        sparse = stats.get('sparse', {})
         with safe_open(os.path.join(cur, 'model.safetensors'), framework='pt', device='cpu') as f:
-            keep = {k: f.get_tensor(k) for k in f.keys() if k not in covered}
+            keep = {}
+            for k in f.keys():
+                if k in covered:
+                    continue
+                if k in sparse:
+                    keep.update(sparse_entries(k, f.get_tensor(k), sparse[k]))
+                else:
+                    keep[k] = f.get_tensor(k)
         if keep:
             save_file(keep, os.path.join(residual_src, f'part-{i:05d}.safetensors'), metadata={'format': 'pt'})
         del keep
