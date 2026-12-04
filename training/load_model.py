@@ -119,6 +119,7 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
         model = dispatch_model(model, device_map=dmap)
         multi_gpu.mark_model_parallel(model, dmap)
         multi_gpu.pin_layer_devices(model, dmap)
+        multi_gpu.activate_copy_routing()
     model.requires_grad_(False)
     model.config.use_cache = False
     return model

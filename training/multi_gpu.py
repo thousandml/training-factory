@@ -79,7 +79,7 @@ def setup(split_model=False):
         if n < 2:
             print('multi-GPU: --split-model with one visible GPU trains on that GPU')
         else:
-            check_gpu_copies()
+            check_gpu_copies(install=False)
     elif world_size() > 1:
         if local_rank() >= n:
             raise RuntimeError(f'LOCAL_RANK {local_rank()} but only {n} GPUs are visible')
@@ -154,18 +154,33 @@ def route_copies_via_host(enable=True):
     torch.Tensor.to = _to_via_host if enable else _original_to
 
 
-def check_gpu_copies():
-    """Use CPU-staged copies when direct GPU-to-GPU copies are broken (or SPLIT_VIA_HOST=1)."""
+_route_after_load = False
+
+
+def check_gpu_copies(install=True):
+    """Find out whether direct GPU-to-GPU copies are broken (or SPLIT_VIA_HOST=1) and, if so, copy
+    through CPU memory. install=False only records it; activate_copy_routing() then turns it on
+    once the model is loaded (quantized loaders move their own parameter types around)."""
+    global _route_after_load
     forced = os.environ.get('SPLIT_VIA_HOST')
     if forced == '0':
         return False
     broken = forced == '1' or not gpu_copies_ok()
     if broken:
-        route_copies_via_host(True)
+        if install:
+            route_copies_via_host(True)
+        else:
+            _route_after_load = True
         if is_main():
             print('multi-GPU: direct GPU-to-GPU copies return wrong data on this machine; copying '
                   'through CPU memory instead (slower at the split points, but correct)')
     return broken
+
+
+def activate_copy_routing():
+    if _route_after_load:
+        route_copies_via_host(True)
+
 
 def local_device_map():
     """Hugging Face device_map that puts the whole model on this process's GPU."""
@@ -369,6 +384,7 @@ def load_hf(name, *, dtype, mode, nf4=False, max_length=None, trust_remote_code=
             print(f'multi-GPU: model split as {describe(dmap)}')
         mark_model_parallel(model, dmap)
         pin_layer_devices(model, {k: v for k, v in dmap.items() if isinstance(v, int)})
+        activate_copy_routing()
     return model, tokenizer
 
 
@@ -388,7 +404,7 @@ def _outputs_to_first_gpu(model):
     for name in post:
         module = model.get_submodule(name)
         remove_hook_from_module(module, recurse=True)
-        module.to('cuda:0')
+        module.to('cpu').to('cuda:0')   # via CPU: direct GPU-to-GPU copies may be broken
         add_hook_to_module(module, AlignDevicesHook(execution_device=0, io_same_device=False))
         dmap[name] = 0
     model.hf_device_map = dmap
