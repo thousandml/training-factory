@@ -88,6 +88,8 @@ def make_handler(model, tokenizer, name, lock):
                     'usage': {'prompt_tokens': int(ids['input_ids'].shape[1]), 'completion_tokens': int(len(new)),
                               'total_tokens': int(ids['input_ids'].shape[1] + len(new))}})
             except Exception as exc:  # report to the client instead of dropping the connection
+                import traceback
+                traceback.print_exc()   # full trace in the server log
                 self._send(400, {'error': f'{type(exc).__name__}: {exc}'})
 
         def log_message(self, fmt, *args):
