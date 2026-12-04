@@ -17,6 +17,18 @@ NEVER = {'gate', 'router', 'lm_head', 'embed_tokens'}
 
 DEFAULT_TARGETS = ['q_proj', 'k_proj', 'v_proj', 'o_proj', 'gate_proj', 'up_proj', 'down_proj']
 
+# Inkling's small control layers (loop message/forget gates, attention sinks, relative position
+# bias, short-conv weights) and the vision encoder stay in 16-bit under NF4, as they do in CQ.
+# With every linear layer in NF4 the untrained loss was ~4.3 (vs ~2 in 16-bit). Transformers matches these as regexes
+# from the start of the module name (see quantizers_utils.should_convert_module).
+INKLING_NF4_SKIP = [
+    r'.*message_gate\..*',
+    r'.*\.sink_proj',
+    r'.*\.relative_position_bias\..*',
+    r'.*\.sconv\..*',
+    r'model\.vision_tower',
+]
+
 PRESETS = {
     # Amazon Ergo: fused qkv attention, a dense ReLU^2 MLP in the leading layer, and a shared
     # expert in every MoE layer (up/down). The router is mlp.gate.linear and is never targeted.
@@ -32,10 +44,12 @@ PRESETS = {
     'inkling2_loop': {
         'targets': ['q_proj.linear', 'k_proj.linear', 'v_proj.linear', 'o_proj.linear'],
         'loader': 'multimodal_lm',
+        'nf4_skip': INKLING_NF4_SKIP,
     },
     'inkling2': {
         'targets': ['q_proj.linear', 'k_proj.linear', 'v_proj.linear', 'o_proj.linear'],
         'loader': 'multimodal_lm',
+        'nf4_skip': INKLING_NF4_SKIP,
     },
 }
 
