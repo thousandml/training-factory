@@ -17,6 +17,15 @@ STEPS=${STEPS:-20}
 DATA=$REPO/training/examples/alpaca_train.jsonl
 WHICH=${1:-all}
 mkdir -p "$WORK/logs"
+
+# Ergo and Inkling 2 need Transformers 5.25+; install.sh pins an older one for vLLM 0.27.1.
+if ! python -c "import transformers as t; t.ErgoForCausalLM; from transformers.models.inkling2_loop import modeling_inkling2_loop" 2>/dev/null; then
+  echo "This Python has transformers $(python -c 'import transformers; print(transformers.__version__)'), without Ergo / Inkling 2."
+  echo "Use a separate environment so the vLLM setup keeps its version:"
+  echo "  python -m venv --system-site-packages /workspace/venv-new && source /workspace/venv-new/bin/activate"
+  echo "  pip install 'transformers>=5.25' && bash training/test_new_models.sh $WHICH"
+  exit 1
+fi
 export CQ_OUTPUT_ROOT=$WORK/quantized
 
 step() {  # name, then the command; logs to $WORK/logs/<name>.log
