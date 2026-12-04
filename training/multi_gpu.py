@@ -78,6 +78,8 @@ def setup(split_model=False):
         mode = 'split'
         if n < 2:
             print('multi-GPU: --split-model with one visible GPU trains on that GPU')
+        else:
+            check_gpu_copies()
     elif world_size() > 1:
         if local_rank() >= n:
             raise RuntimeError(f'LOCAL_RANK {local_rank()} but only {n} GPUs are visible')
@@ -90,6 +92,80 @@ def setup(split_model=False):
         print(f'multi-GPU: {n} GPU(s) visible, mode {mode}{extra}')
     return mode
 
+
+
+# ----------------------------------------------------------------------------- GPU-to-GPU copies
+# Some machines (typically two GPUs on different CPU sockets) report direct GPU-to-GPU copies as
+# supported but return corrupted data. A split model copies activations, gradients, labels and
+# gradient norms between GPUs, so on such a machine everything goes through CPU memory instead.
+
+_original_to = torch.Tensor.to
+
+
+def gpu_copies_ok(n=None):
+    """True if direct copies between every pair of visible GPUs return the right data."""
+    n = n or torch.cuda.device_count()
+    for i in range(n):
+        for j in range(n):
+            if i == j:
+                continue
+            a = torch.arange(1 << 16, device=f'cuda:{i}', dtype=torch.int64)
+            b = _original_to(a, f'cuda:{j}')
+            torch.cuda.synchronize(i); torch.cuda.synchronize(j)
+            if not torch.equal(_original_to(b, 'cpu'), _original_to(a, 'cpu')):
+                return False
+    return True
+
+
+def _should_route(src, dst):
+    return (src.type == 'cuda' and dst.type == 'cuda'
+            and (src.index if src.index is not None else torch.cuda.current_device())
+            != (dst.index if dst.index is not None else torch.cuda.current_device()))
+
+
+class _ViaHost(torch.autograd.Function):
+    """Device copy staged through CPU memory, in both the forward and the backward pass."""
+    @staticmethod
+    def forward(ctx, x, device):
+        ctx.src = x.device
+        return _original_to(_original_to(x, 'cpu'), device)
+
+    @staticmethod
+    def backward(ctx, grad):
+        if grad is None:
+            return None, None
+        return _original_to(_original_to(grad, 'cpu'), ctx.src), None
+
+
+def _to_via_host(self, *args, **kwargs):
+    device, dtype, non_blocking, memory_format = torch._C._nn._parse_to(*args, **kwargs)
+    if device is None or not _should_route(self.device, torch.device(device)):
+        return _original_to(self, *args, **kwargs)
+    out = _ViaHost.apply(self, torch.device(device))
+    rest = {}
+    if dtype is not None:
+        rest['dtype'] = dtype
+    if memory_format is not None:
+        rest['memory_format'] = memory_format
+    return _original_to(out, **rest) if rest else out
+
+
+def route_copies_via_host(enable=True):
+    torch.Tensor.to = _to_via_host if enable else _original_to
+
+
+def check_gpu_copies():
+    """Use CPU-staged copies when direct GPU-to-GPU copies are broken (or SPLIT_VIA_HOST=1)."""
+    forced = os.environ.get('SPLIT_VIA_HOST')
+    if forced == '0':
+        return False
+    broken = forced == '1' or not gpu_copies_ok()
+    if broken:
+        route_copies_via_host(True)
+        if is_main():
+            print('multi-GPU: direct GPU-to-GPU copies return wrong data on this machine; copying '
+                  'through CPU memory instead (slower at the split points, but correct)')
+    return broken
 
 def local_device_map():
     """Hugging Face device_map that puts the whole model on this process's GPU."""

@@ -100,3 +100,20 @@ def test_split_tied_embeddings_and_bigger_model():
     assert dmap['lm_head'] == dmap['model.embed_tokens'] == 0   # tied output stays with embeddings
     assert dmap['model.norm'] == 3
     print('layers per GPU:', counts)
+
+
+def test_copies_via_host_keep_values_and_gradients(monkeypatch):
+    # Route CPU->CPU copies through the host path to exercise it without GPUs.
+    monkeypatch.setattr(multi_gpu, '_should_route', lambda src, dst: True)
+    multi_gpu.route_copies_via_host(True)
+    try:
+        x = torch.randn(4, 3, requires_grad=True)
+        y = x.to('cpu', torch.float64)
+        assert y.dtype == torch.float64 and torch.equal(y.float(), x.detach())
+        (y * 2).sum().backward()
+        assert torch.equal(x.grad, torch.full_like(x, 2.0))
+        z = torch.arange(5).to(device='cpu')
+        assert torch.equal(z, torch.arange(5))
+    finally:
+        multi_gpu.route_copies_via_host(False)
+    assert torch.Tensor.to is multi_gpu._original_to
