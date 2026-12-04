@@ -70,6 +70,12 @@ cfg = AutoConfig.from_pretrained(src)
 cfg.update(dict(hidden_size=1024, num_hidden_layers=4, num_attention_heads=8, num_key_value_heads=2, head_dim=128,
                 moe_intermediate_size=512, first_dense_intermediate_size=2048, shared_intermediate_size=1024,
                 num_experts=16, num_experts_per_tok=4))
+# Per-layer lists from the real config have one entry per layer of the full model: keep the first
+# four (Ergo's pattern: 3 sliding-window + 1 global attention; a dense first layer, then MoE).
+for key in ('layer_types', 'mlp_layer_types'):
+    if getattr(cfg, key, None):
+        setattr(cfg, key, list(getattr(cfg, key))[:cfg.num_hidden_layers])
+print('layer types:', cfg.layer_types, getattr(cfg, 'mlp_layer_types', None))
 for k in ('quantization_config',):
     if hasattr(cfg, k): delattr(cfg, k)
 torch.manual_seed(0)
