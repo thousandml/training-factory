@@ -73,7 +73,10 @@ def make_handler(model, tokenizer, name, lock):
                 kwargs = dict(max_new_tokens=max_tokens, do_sample=temperature > 0)
                 if temperature > 0:
                     kwargs.update(temperature=temperature, top_p=float(req.get('top_p', 1.0)))
-                with lock, torch.no_grad():
+                # Same mixed precision as training (train.py: bf16 autocast where supported): some
+                # layers keep fp32 weights (e.g. Inkling's routers), so one dtype does not fit all.
+                amp = torch.bfloat16 if device.type == 'cuda' and torch.cuda.is_bf16_supported() else torch.float16
+                with lock, torch.no_grad(), torch.autocast(device.type, dtype=amp, enabled=device.type == 'cuda'):
                     out = model.generate(**ids, **kwargs, pad_token_id=tokenizer.pad_token_id or tokenizer.eos_token_id)
                 new = out[0, ids['input_ids'].shape[1]:]
                 text = tokenizer.decode(new, skip_special_tokens=True)
