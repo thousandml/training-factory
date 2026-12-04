@@ -115,6 +115,25 @@ def delta(x, coef, out_features):
 _WARNED_DENSE = False
 
 
+_SHAPE_WARNED = set()
+
+
+def _shape_ok(coef, out_features, in_features, key, where):
+    """True if coef was trained for an [out, in] weight. ComfyUI hands calculate_weight a
+    narrowed slice when a key maps onto part of a fused weight (offset patches), and bypass mode
+    ignores offsets, so a mismatch is possible; skip that layer instead of applying wrong math."""
+    expected = coef_shape(out_features, in_features)
+    if tuple(coef.shape) == tuple(expected):
+        return True
+    if (key, where) not in _SHAPE_WARNED:
+        _SHAPE_WARNED.add((key, where))
+        hint = (' Bypass mode does not handle projections fused with others (neither does LoRA); '
+                'load this adapter in merge mode.' if where == 'bypass' else '')
+        log.error('GCMP: %s was trained for a different weight shape than the one here (%dx%d); this layer '
+                  'is skipped.%s', key, out_features, in_features, hint)
+    return False
+
+
 def has_fast_dense():
     """True when the compiled GCMP module builds dense weights directly (one gather, no probes).
     Needed for low-VRAM mode, where ComfyUI re-applies adapters every time a layer is loaded."""
@@ -238,6 +257,7 @@ class GCMPAdapter(WeightAdapterBase):
 
     @classmethod
     def create_train(cls, weight, *args, **kwargs):
+        _ensure_trainer_patched()
         if weight.ndim != 2:
             return _NoOpDiff()
         coef = torch.zeros(coef_shape(weight.shape[0], weight.shape[1]), device=weight.device, dtype=torch.float32)
@@ -253,6 +273,10 @@ class GCMPAdapter(WeightAdapterBase):
             log.warning('GCMP: %s is not a linear weight %s; skipped', key, tuple(weight.shape))
             return weight
         coef, scale = self.weights
+        # With an offset, weight is already ComfyUI's narrowed view of a fused weight; the
+        # in-place add below writes through the view into the full weight, as LoRA does.
+        if not _shape_ok(coef, weight.shape[0], weight.shape[1], key, 'merge'):
+            return weight
         try:
             if has_fast_dense():
                 # Also the low-VRAM path: ComfyUI calls this every time the layer is loaded, with
@@ -273,6 +297,8 @@ class GCMPAdapter(WeightAdapterBase):
         if not x.is_floating_point():
             return 0
         coef, scale = self.weights
+        if not _shape_ok(coef, base_out.shape[-1], x.shape[-1], getattr(self, 'name', 'GCMP layer'), 'bypass'):
+            return 0
         coef = coef.to(device=x.device)
         return (delta(x, coef, base_out.shape[-1]) * (scale * getattr(self, 'multiplier', 1.0))).to(base_out.dtype)
 
@@ -314,12 +340,8 @@ def _trainer_modules():
     found = [m for m in list(sys.modules.values())
              if getattr(m, '__file__', None) and os.path.normpath(m.__file__).endswith(
                  os.path.join('comfy_extras', 'nodes_train.py')) and hasattr(m, '_setup_lora_adapters')]
-    if not found:
-        try:
-            import comfy_extras.nodes_train as nt
-            found = [nt]
-        except Exception as exc:  # older ComfyUI without the training node
-            log.info('GCMP: Train LoRA node not found (%s); loading still works', exc)
+    # No fallback import here: 'import comfy_extras.nodes_train' would create a second copy of the
+    # module, not the one the server runs. If it is not loaded yet, the prompt hook patches it later.
     return found
 
 
@@ -518,9 +540,46 @@ def _patch_trainer_module(nt):
     nt._gcmp_patched = True
 
 
+def _ensure_trainer_patched():
+    """Called when a GCMP training starts. Normally the prompt hook has patched the Train LoRA
+    node already; if it could not (no server, unusual load order), patch now and stop this run,
+    because it started without GCMP's layer selection and training-data check."""
+    unpatched = [m for m in _trainer_modules() if not getattr(m, '_gcmp_patched', False)]
+    if not unpatched and _trainer_modules():
+        return
+    _patch_trainer()
+    raise RuntimeError('GCMP: the Train LoRA node was not set up for GCMP when this run started. It is '
+                       'now; queue the workflow again.')
+
+
+def _on_prompt(json_data):
+    # Runs for every queued prompt, after all of ComfyUI's built-in nodes have loaded, so the
+    # patch no longer depends on the order custom nodes and comfy_extras are imported in.
+    try:
+        _patch_trainer()
+    except Exception as exc:
+        log.warning('GCMP: could not patch the Train LoRA node (%s)', exc)
+    return json_data
+
+
+_PROMPT_HOOK = [False]
+
+
+def _install_prompt_hook():
+    if _PROMPT_HOOK[0]:
+        return
+    try:
+        from server import PromptServer
+        PromptServer.instance.add_on_prompt_handler(_on_prompt)
+        _PROMPT_HOOK[0] = True
+    except Exception as exc:  # no server (scripts, tests): create_train still checks
+        log.info('GCMP: no prompt server to hook (%s); patching at import and on first training', exc)
+
+
 def register():
     """Add GCMP to ComfyUI's adapter registry and training node (idempotent)."""
     if GCMPAdapter not in weight_adapter.adapters:
         weight_adapter.adapters.append(GCMPAdapter)
     weight_adapter.adapter_maps['GCMP'] = GCMPAdapter
     _patch_trainer()
+    _install_prompt_hook()

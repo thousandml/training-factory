@@ -4,7 +4,7 @@
   python comfyui/test_comfy_gcmp.py --comfy_dir /workspace/ComfyUI
 
 Checks: GCMP registers with ComfyUI; a GCMP file loads through comfy.lora; merging (ModelPatcher,
-strength 0.7), low-VRAM per-layer patching (fp32 and bf16) and bypass mode give the same output as
+strength 0.7), merging into part of a fused weight (offset), a trainer module loaded after GCMP, low-VRAM per-layer patching (fp32 and bf16) and bypass mode give the same output as
 GCMP applied directly, and how long a low-VRAM layer patch takes; unpatching restores
 the base weights; weight-mode and bypass-mode training give the same gradients; the Train LoRA
 node's own setup creates GCMP layers; save -> reload -> resume keeps the trained values.
@@ -107,6 +107,27 @@ del mp
 check('unpatch restores the base weights', rel(net.diffusion_model.blocks[0].lin.weight, W) < 1e-6)
 r = rel(ad.h(x, x @ W.t()), d_ref)
 check('bypass mode', r < 1e-3, f'(rel diff {r:.1e})')
+
+# A key that maps onto part of a fused weight: comfy.lora narrows the weight to the slice (offset)
+# before calling calculate_weight; GCMP must change only that slice, by the right amount.
+other = torch.randn(O, I, device=dev) * 0.05
+fused = torch.cat([other, W], 0)
+out = comfy.lora.calculate_weight([(0.7, ad, 1.0, (0, O, O), None)], fused.clone(), key)
+check('fused weight (offset): other rows untouched', rel(out[:O], other) < 1e-6)
+r = rel(x @ out[O:].t(), x @ W.t() + 0.7 * d_ref)
+check('fused weight (offset): slice gets the GCMP change', r < 1e-3, f'(rel diff {r:.1e})')
+small = W[: O // 2].clone()
+check('wrong-shape weight is left unchanged (not corrupted)',
+      torch.equal(ad.calculate_weight(small.clone(), key, 1.0, 1.0, None, lambda t: t), small))
+
+# Trainer loaded after GCMP registered (other import order): the prompt hook patches it.
+_late_spec = importlib.util.spec_from_file_location(os.path.splitext(_tp)[0] + '_late', _tp)
+late_trainer = importlib.util.module_from_spec(_late_spec)
+sys.modules[_late_spec.name] = late_trainer
+_late_spec.loader.exec_module(late_trainer)
+before = getattr(late_trainer, '_gcmp_patched', False)
+gc._on_prompt({})
+check('trainer loaded later is patched by the prompt hook', not before and getattr(late_trainer, '_gcmp_patched', False))
 
 # Low-VRAM mode: ComfyUI keeps the base weights where they are and re-applies the patches every
 # time it loads a layer (LowVramPatch -> comfy.lora.calculate_weight, in the compute dtype).
