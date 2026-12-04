@@ -23,6 +23,7 @@ Several GPUs: start one copy per GPU with --gpu-index i --gpu-count n (same --ou
 --work); each takes every n-th shard. Then run once more without them to merge and upload.
 """
 import argparse
+import gc
 import json
 import os
 import shutil
@@ -166,15 +167,21 @@ def main():
             json.dump({'metadata': {}, 'weight_map': dict.fromkeys(tensors, 'model.safetensors')}, f)
         with open(os.path.join(cur, 'config.json'), 'w') as f:
             json.dump(config_dict(config), f, indent=2)
-        log(f'[{i + 1}/{len(files)}] {len(tensors)} tensors converted'
+        n_tensors = len(tensors)
+        del tensors   # the quantizer reads the saved file; do not hold the shard in RAM meanwhile
+        source.done(name)
+        gc.collect()
+        log(f'[{i + 1}/{len(files)}] {n_tensors} tensors converted'
             + (f' ({len(unexpected)} unused skipped)' if unexpected else '') + '; quantizing')
         stats, covered = quantize_folder(cur, a.output, a.device, a.verbose)
-        keep = {k: v for k, v in tensors.items() if k not in covered}
+        from safetensors import safe_open
+        with safe_open(os.path.join(cur, 'model.safetensors'), framework='pt', device='cpu') as f:
+            keep = {k: f.get_tensor(k) for k in f.keys() if k not in covered}
         if keep:
             save_file(keep, os.path.join(residual_src, f'part-{i:05d}.safetensors'), metadata={'format': 'pt'})
-        del tensors, keep
+        del keep
+        gc.collect()
         shutil.rmtree(cur, ignore_errors=True)
-        source.done(name)
         with open(marker, 'w') as f:
             json.dump({'shard': name, 'seconds': round(time.time() - started),
                        'quantized': stats.get('quantized_targets'), 'resumed': stats.get('resumed_targets')}, f)
