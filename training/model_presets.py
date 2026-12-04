@@ -23,6 +23,9 @@ PRESETS = {
     'ergo': {
         'targets': ['qkv_proj', 'o_proj', 'up_proj', 'down_proj'],
         'loader': 'causal_lm',
+        # Transformers' Ergo layer casts its attention input to o_proj.weight.dtype, which is
+        # uint8 for a 4-bit layer; keeping o_proj in 16-bit keeps that dtype a float.
+        'nf4_skip': ['o_proj'],
     },
     # Thinking Machines Inkling 2 Mini (looped) and Inkling 2: attention projections are
     # wrapped in .linear; every feed-forward layer is a routed MoE (no dense MLP to target).
@@ -109,6 +112,11 @@ def is_linear(module):
 def target_module_names(model, targets):
     """Full names of the nn.Linear modules the targets select."""
     return [n for n, m in model.named_modules() if is_linear(m) and matches(n, targets)]
+
+
+def nf4_skip_modules(model_type):
+    """Modules bitsandbytes must leave in 16-bit for this architecture (plus the output layer)."""
+    return ['lm_head'] + list(preset(model_type).get('nf4_skip', []))
 
 
 def loader_classes(model_type):
