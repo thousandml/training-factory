@@ -51,4 +51,5 @@ def _has_multimodal_config(config):
     return any(getattr(config, key, None) is not None for key in ('vision_config', 'audio_config', 'visual_config'))
 
 def _has_multimodal_tower(model):
-    return any(any(token in name.lower().split('.') for token in ('visual', 'vision', 'vision_model', 'audio', 'audio_tower', 'audio_model')) for name, _ in model.named_modules())
+    towers = ('visual', 'vision', 'vision_model', 'vision_tower', 'audio', 'audio_tower', 'audio_model')
+    return any(any(token in name.lower().split('.') for token in towers) for name, _ in model.named_modules())
