@@ -4,7 +4,9 @@ The quantizer stores routed experts one CQ record per expert, named
 ``<expert tensor>.expert_<id>`` (for example ``model.layers.1.mlp.experts.up_proj.expert_0007``),
 each quantized as its [out, in] matrix. Here those records become one CQ linear layer per
 expert, held in a ``CQExpertBank`` that replaces the Transformers experts module's 3-D weight
-tensors. The experts stay frozen; gradients flow through them to the input, so adapters in
+tensors. Experts the quantizer rejected (quantization error above its limit) have no record;
+the build stores them as full-precision fallbacks (``<expert tensor>.expert_<id>.weight`` in the
+residual checkpoint), and they become ordinary frozen linear layers in the same bank. The experts stay frozen; gradients flow through them to the input, so adapters in
 earlier layers still train.
 
 Supported experts modules (by class name):
@@ -114,16 +116,20 @@ def _inkling_forward(self, hidden_states, top_k_index, top_k_weights):
 
 
 ARCHITECTURES = {
-    'ErgoExperts': {'w1': 'up_proj', 'w2': 'down_proj', 'forward': _ergo_forward},
+    # in_out: the checkpoint stores this module's experts [E, in, out] (Ergo)
+    'ErgoExperts': {'w1': 'up_proj', 'w2': 'down_proj', 'forward': _ergo_forward, 'in_out': True},
     'Inkling2LoopExperts': {'w1': 'gate_up_proj', 'w2': 'down_proj', 'forward': _inkling_forward},
     'Inkling2Experts': {'w1': 'gate_up_proj', 'w2': 'down_proj', 'forward': _inkling_forward},
 }
 
 
-def plan_banks(model, groups):
-    """[(experts module name, w1 source, w2 source, num experts)] for every CQ experts module."""
+def plan_banks(model, groups, fallback=None):
+    """[(experts module name, w1 source, w2 source, num experts)] for every CQ experts module.
+
+    fallback: {source tensor: set of expert ids stored in full precision}."""
+    fallback = fallback or {}
     by_module = {}
-    for source in groups:
+    for source in set(groups) | set(fallback):
         parent, _, attr = _strip_weight(source).rpartition('.')
         by_module.setdefault(parent, {})[attr] = source
     plans = []
@@ -141,32 +147,67 @@ def plan_banks(model, groups):
                              '(a partly quantized experts module is not supported in training)')
         num = int(getattr(module, 'num_experts'))
         for role in ('w1', 'w2'):
-            got = sorted(groups[attrs[arch[role]]])
-            if got != list(range(num)):
-                raise ValueError(f'{attrs[arch[role]]}: CQ records for experts {got[:5]}..., expected 0..{num - 1}')
+            src = attrs[arch[role]]
+            have = set(groups[src]) | set(fallback.get(src, ()))
+            missing = sorted(set(range(num)) - have)
+            if missing:
+                raise ValueError(f'{src}: experts {missing[:5]}{"..." if len(missing) > 5 else ""} have neither a CQ '
+                                 'record nor a full-precision fallback in the residual checkpoint')
         plans.append((parent, attrs[arch['w1']], attrs[arch['w2']], num))
     return plans
 
 
-def install(model, groups, make_linear):
+def dense_linear(weight, in_out, dtype, device):
+    """Frozen full-precision expert as a linear layer (weight stored [out, in], or [in, out])."""
+    w = weight.t() if in_out else weight
+    layer = nn.Linear(w.shape[1], w.shape[0], bias=False, device='meta')
+    layer.weight = nn.Parameter(w.to(device=device, dtype=dtype).contiguous(), requires_grad=False)
+    return layer
+
+
+def install(model, groups, make_linear, fallback=None, dtype=torch.float16, device_of=None):
     """Replace every CQ-covered experts module's 3-D weights with a CQExpertBank.
 
     make_linear(record name, experts module name) -> CQ linear module for that record.
-    Returns the set of checkpoint tensor names now served by CQ (skip them as residuals).
+    fallback: {source tensor: {expert id: full-precision weight}} for experts the quantizer
+    rejected. Returns the set of checkpoint tensor names now served here (skip them as residuals).
     """
+    fallback = fallback or {}
     replaced = set()
-    for parent, w1_src, w2_src, num in plan_banks(model, groups):
+    plans = plan_banks(model, groups, {k: set(v) for k, v in fallback.items()})
+    dense_count = 0
+    for parent, w1_src, w2_src, num in plans:
         module = model.get_submodule(parent)
         arch = ARCHITECTURES[type(module).__name__]
-        w1 = [make_linear(groups[w1_src][e], parent) for e in range(num)]
-        w2 = [make_linear(groups[w2_src][e], parent) for e in range(num)]
+        device = device_of(parent) if device_of else 'cpu'
+
+        def build(src, e):
+            nonlocal dense_count
+            if e in groups.get(src, {}):
+                return make_linear(groups[src][e], parent)
+            dense_count += 1
+            return dense_linear(fallback[src][e], arch.get('in_out', False), dtype, device)
+
+        w1 = [build(w1_src, e) for e in range(num)]
+        w2 = [build(w2_src, e) for e in range(num)]
         for attr in (arch['w1'], arch['w2']):
             if attr in module._parameters:
                 del module._parameters[attr]
         module.cq_bank = CQExpertBank(w1, w2, num)
         module.forward = types.MethodType(arch['forward'], module)
         replaced.update({w1_src, w2_src})
+    install.dense_count = dense_count
     return replaced
+
+
+def fallback_keys(names, sources):
+    """{residual key: (source tensor, expert id)} for full-precision expert fallbacks."""
+    out = {}
+    for name in names:
+        m = _EXPERT_RE.match(_strip_weight(name))
+        if m and name.endswith('.weight') and m.group('source') in sources:
+            out[name] = (m.group('source'), int(m.group('id')))
+    return out
 
 
 def is_replaced(name, replaced):

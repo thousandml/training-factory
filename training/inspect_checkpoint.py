@@ -23,7 +23,14 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
     import cq_experts
     index_all = index
     index, expert_groups = cq_experts.split_expert_records(index)
-    expert_plans = cq_experts.plan_banks(model, expert_groups) if expert_groups else []
+    fallback_ids = {}
+    residual_index = root / 'model.safetensors.index.json'
+    if expert_groups and residual_index.exists():
+        weight_map = json.loads(residual_index.read_text())['weight_map']
+        cands = {k: v for k, v in weight_map.items() if '.expert_' in k}
+        for key, (src, eid) in cq_experts.fallback_keys(cands, {k.rpartition('.expert_')[0] for k in cands}).items():
+            fallback_ids.setdefault(src, set()).add(eid)
+    expert_plans = cq_experts.plan_banks(model, expert_groups, fallback_ids) if expert_groups else []
     expert_sources = {src for _, w1, w2, _ in expert_plans for src in (w1, w2)}
     expert_param_names = set(expert_sources)
     linears = {n: [m.out_features,m.in_features] for n,m in model.named_modules() if isinstance(m,torch.nn.Linear)}
@@ -93,7 +100,8 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
         raise ValueError(f'Missing residual parameters: {missing[:30]}')
     return {'status':'headers_and_mapping_verified', 'model_type':cfg.model_type,
             'records':len(plans), 'moe_expert_layers':len(expert_plans),
-            'expert_records':sum(len(g) for g in expert_groups.values()),'hf_quantized_projections':len(quantized),
+            'expert_records':sum(len(g) for g in expert_groups.values()),
+            'experts_in_full_precision':sum(len(v) for v in fallback_ids.values()),'hf_quantized_projections':len(quantized),
             'residual_tensors':len(loaded),'plans':plans,
             'note':'Header/layout audit only; CUDA numerical parity and vLLM LoRA support are separate tests.'}
 

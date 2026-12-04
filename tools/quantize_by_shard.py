@@ -95,14 +95,42 @@ def quantize_folder(folder, output, device, verbose):
     except RuntimeError as exc:
         if 'No quantization targets' not in str(exc):
             raise
-        return {'quantized_targets': 0}, set()   # e.g. a shard holding only embeddings: all kept as is
-    errors = stats.get('skipped_targets') or stats.get('skipped') or 0
-    if errors:
-        raise RuntimeError(f'{errors} matrices failed to quantize in {folder}; see the log above')
-    covered = set()
-    for t in getattr(wrapper, 'last_targets', []):
-        covered.update(t.all_source_keys())
+        return {'quantized_targets': 0, 'rejected': []}, set()   # e.g. only embeddings: all kept as is
+    # Matrices the quantizer rejected (error above its limit) have no record; their source
+    # tensors stay in full precision. A tensor counts as covered only if every record made from
+    # it was saved; a partly covered expert tensor is kept whole here, and the final build
+    # stores just its missing experts as full-precision fallbacks.
+    targets = list(getattr(wrapper, 'last_targets', []))
+    saved = {t.target_name for t in targets if record_saved(output, t.target_name)}
+    rejected = [t.target_name for t in targets if t.target_name not in saved]
+    by_source = {}
+    for t in targets:
+        for k in t.all_source_keys():
+            by_source.setdefault(k, []).append(t.target_name in saved)
+    covered = {k for k, ok in by_source.items() if all(ok)}
+    by_threshold = getattr(wrapper, 'threshold_rejected', {})
+    failed = [r for r in rejected if r not in by_threshold]
+    if failed:   # errors other than the quality limit: retry the shard rather than keep them dense
+        raise RuntimeError(f'{len(failed)} matrices failed to quantize in {folder} (e.g. {failed[:3]}); '
+                           'see the log above')
+    stats = dict(stats, rejected=rejected)
     return stats, covered
+
+
+_MERGED = {}
+
+
+def record_saved(output, name):
+    """True if a CQ record exists on disk (.pt, or already merged into cq_shards.json)."""
+    if os.path.isfile(os.path.join(output, 'quantization_data', name.replace('.', '_').replace('/', '_') + '.pt')):
+        return True
+    merged = os.path.join(output, 'cq_shards.json')
+    if os.path.isfile(merged):
+        mtime = os.path.getmtime(merged)
+        if _MERGED.get('mtime') != mtime:
+            _MERGED.update(mtime=mtime, layers=set(json.load(open(merged))['layers']))
+        return name in _MERGED['layers']
+    return False
 
 
 def expected_records(keys):
@@ -139,6 +167,32 @@ def rebuild_layers_index(output, keys):
     return names, unknown
 
 
+def redo_shards(path, index_path, files, renamings, converters, keys, base_prefix, progress):
+    """Clear the 'done' marker of every source shard that holds one of the listed records."""
+    from transformers.core_model_loading import rename_source_key
+    wanted = set()
+    for line in open(path):
+        for tok in line.split():
+            if tok.startswith('model.') or tok.startswith('lm_head'):
+                base = tok.split('.expert_')[0]
+                wanted.add(base)
+    weight_map = json.load(open(index_path))['weight_map'] if os.path.isfile(index_path) else {}
+    meta_sd = dict.fromkeys(keys, True)
+    shard_of = {}
+    for key, fname in weight_map.items():
+        new, _ = rename_source_key(key, renamings, converters, base_prefix, meta_sd)
+        shard_of[new[:-7] if new.endswith('.weight') else new] = fname
+    missing = sorted(w for w in wanted if w not in shard_of)
+    if missing:
+        raise SystemExit(f'{len(missing)} records not found in this checkpoint, e.g. {missing[:3]}')
+    redo = sorted({files.index(shard_of[w]) for w in wanted})
+    for i in redo:
+        marker = os.path.join(progress, f'{i:05d}.done')
+        if os.path.exists(marker):
+            os.remove(marker)
+    log(f'--redo-records: {len(wanted)} tensors in {len(redo)} source shards will be processed again')
+
+
 def merge(output, residual_src, repo_id, final=False, upload=False):
     cmd = [sys.executable, os.path.join(ROOT, 'build_convert_upload.py'), '--model', residual_src,
            '--quantized-model-dir', output, '--repo-id', repo_id]
@@ -162,6 +216,9 @@ def main():
     p.add_argument('--gpu-count', type=int, default=1)
     p.add_argument('--keep-download', action='store_true', help='keep downloaded source shards')
     p.add_argument('--verbose', action='store_true', help='per-matrix quantizer logging')
+    p.add_argument('--redo-records', help='file listing CQ record names (one per line, extra columns '
+                   'ignored): mark the source shards holding them as not done, then exit. Run again '
+                   'without it to redo those shards (records already saved are kept)')
     a = p.parse_args()
 
     import convert_to_bf16 as conv
@@ -191,6 +248,10 @@ def main():
     if sharded:
         os.environ['CQ_SKIP_INDEX'] = '1'   # the processes share one folder; the index is rebuilt at the end
         os.environ['CUDA_VISIBLE_DEVICES'] = os.environ.get('CUDA_VISIBLE_DEVICES', str(a.gpu_index))
+    if a.redo_records:
+        # Only marks the shards; run again without --redo-records (one or several GPUs) to do them.
+        redo_shards(a.redo_records, index_path, files, renamings, converters, keys, base_prefix, progress)
+        return
     mine = [(i, n) for i, n in enumerate(files) if not sharded or i % a.gpu_count == a.gpu_index]
     log(f'{model_type}: {len(files)} source shards, {len(mine)} for this process')
 
@@ -225,6 +286,11 @@ def main():
         del keep
         gc.collect()
         shutil.rmtree(cur, ignore_errors=True)
+        if stats.get('rejected'):
+            log(f'[{i + 1}/{len(files)}] {len(stats["rejected"])} matrices above the quantizer error limit '
+                'stay in full precision')
+            with open(os.path.join(work, 'full_precision.txt'), 'a') as f:
+                f.write(''.join(f'{r}\n' for r in stats['rejected']))
         with open(marker, 'w') as f:
             json.dump({'shard': name, 'seconds': round(time.time() - started),
                        'quantized': stats.get('quantized_targets'), 'resumed': stats.get('resumed_targets')}, f)

@@ -82,16 +82,29 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
         layer = CQLinear(n, m, pack_record(rec, [m, n]), device=device_of(module_name))
         layer.cq_record = record_name
         return layer
-    expert_sources = cq_experts.install(model, expert_groups, expert_linear) if expert_groups else set()
-    if expert_sources:
-        print(f'CQ experts: {len(expert_groups)} expert tensors in {len(expert_sources) // 2} MoE layers '
-              f'({sum(len(g) for g in expert_groups.values())} CQ records)')
-    model._cq_load_report = plans
     residual_index = root / 'model.safetensors.index.json'
     if residual_index.exists():
-        files = sorted(set(json.loads(residual_index.read_text())['weight_map'].values()))
+        weight_map = json.loads(residual_index.read_text())['weight_map']
+        files = sorted(set(weight_map.values()))
     else:
-        files = ['model.safetensors']
+        weight_map, files = None, ['model.safetensors']
+    expert_sources = set()
+    if expert_groups:
+        # Experts the quantizer rejected are stored in full precision as <tensor>.expert_<id>.weight.
+        fallback = {}
+        if weight_map is not None:
+            parents = {s.rpartition('.')[0] for s in expert_groups}
+            candidates = {k: v for k, v in weight_map.items() if '.expert_' in k and k.rpartition('.expert_')[0].rpartition('.')[0] in parents}
+            for key, (src, eid) in cq_experts.fallback_keys(candidates, {k.rpartition('.expert_')[0] for k in candidates}).items():
+                with safe_open(str(root / weight_map[key]), framework='pt', device='cpu') as f:
+                    fallback.setdefault(src, {})[eid] = f.get_tensor(key)
+        expert_sources = cq_experts.install(model, expert_groups, expert_linear, fallback=fallback,
+                                            dtype=torch.float16, device_of=device_of)
+        print(f'CQ experts: {len(expert_sources) // 2} MoE layers, '
+              f'{sum(len(g) for g in expert_groups.values())} experts in CQ'
+              + (f', {cq_experts.install.dense_count} in full precision (above the quantizer error limit)'
+                 if cq_experts.install.dense_count else ''))
+    model._cq_load_report = plans
     # Assign all aliases of tied parameters to the same loaded tensor.
     aliases = {}
     for name, param in model.named_parameters(remove_duplicate=False):

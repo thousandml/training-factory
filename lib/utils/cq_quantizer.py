@@ -2305,7 +2305,9 @@ class CQModelWrapper(nn.Module):
             nmse_db_value = float(result["nmse_db"])
             mse_db_value = float(result["mse_db"])
             den_db_value = float(result["den_db"])
-            dB_threshold = -22.0
+            # Matrices whose quantization error is above this are rejected (not saved). Override
+            # with CQ_MAX_NMSE_DB, e.g. -15 to accept harder matrices such as some MoE experts.
+            dB_threshold = float(os.environ.get("CQ_MAX_NMSE_DB", "-22.0"))
 
             if verbose:
                 print(f"MSE for layer {layer_name}:")
@@ -2338,6 +2340,9 @@ class CQModelWrapper(nn.Module):
                         f"(threshold={dB_threshold:.6f} dB)",
                         flush=True,
                     )
+                    if not hasattr(self, "threshold_rejected"):
+                        self.threshold_rejected = {}
+                    self.threshold_rejected[str(layer_name)] = nmse_db_value
                     return False
 
             bias_to_store = None

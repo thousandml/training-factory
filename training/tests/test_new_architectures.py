@@ -196,3 +196,50 @@ def test_quantizer_targets_and_orientation(checkpoints, name):
     else:
         gu = next(t for t in experts if 'gate_up_proj' in t.target_name)
         assert not gu.transpose_source and gu.matrix_shape == (128, 128)  # [2I, H]
+
+
+@pytest.mark.parametrize('model_type', sorted(MODELS))
+def test_rejected_experts_run_in_full_precision(model_type):
+    """Experts without a CQ record (rejected by the quantizer) come from full-precision fallbacks,
+    stored as the checkpoint stores them; the model output is unchanged."""
+    model = MODELS[model_type]().eval()
+    with torch.no_grad():
+        for n, p in model.named_parameters():
+            if '.experts.' in n and p.dim() == 3:
+                p.normal_(0, 0.05)
+    ids = torch.randint(0, 400, (2, 9))
+    with torch.no_grad():
+        ref = model(input_ids=ids).logits
+    params = {n: p for n, p in model.named_parameters() if p.dim() == 3 and '.experts.' in n}
+    in_out = model_type == 'ergo'
+    rejected = {1, 4}
+    groups = {n: {e: f'{n}.expert_{e:04d}' for e in range(p.shape[0]) if e not in rejected}
+              for n, p in params.items()}
+    # what the build writes to the residual checkpoint for rejected experts: the stored slice
+    fallback_names = [f'{n}.expert_{e:04d}.weight' for n in params for e in rejected]
+    keys = cq_experts.fallback_keys(fallback_names, set(params))
+    fallback = {}
+    for key, (src, eid) in keys.items():
+        fallback.setdefault(src, {})[eid] = params[src][eid].detach().clone()
+
+    def make_linear(record, module_name):
+        src, _, eid = record.rpartition('.expert_')
+        w = params[src][int(eid)].detach()
+        w = w.t() if in_out else w
+        layer = torch.nn.Linear(w.shape[1], w.shape[0], bias=False)
+        layer.weight.data.copy_(w)
+        return layer
+
+    cq_experts.install(model, groups, make_linear, fallback=fallback, dtype=torch.float32)
+    assert cq_experts.install.dense_count == len(params) * len(rejected)
+    with torch.no_grad():
+        got = model(input_ids=ids).logits
+    assert (got - ref).abs().max().item() < 1e-4
+
+
+def test_missing_expert_without_fallback_is_an_error():
+    model = tiny_ergo()
+    params = {n: p for n, p in model.named_parameters() if p.dim() == 3 and '.experts.' in n}
+    groups = {n: {e: f'{n}.expert_{e:04d}' for e in range(p.shape[0]) if e != 2} for n, p in params.items()}
+    with pytest.raises(ValueError, match='neither a CQ record nor a full-precision fallback'):
+        cq_experts.plan_banks(model, groups, {})

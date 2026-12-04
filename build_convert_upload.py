@@ -1159,13 +1159,15 @@ def write_residual_checkpoint_streaming(
             set(partially_covered_fused) - seen_partial
         )
         if partial_not_found:
-            print()
-            print(
-                "WARNING: these partial fused MoE sources were not present "
-                "in the base checkpoint:"
+            # Their rejected experts would have neither a CQ record nor a
+            # full-precision copy, so the model would be missing weights.
+            raise RuntimeError(
+                f"{len(partial_not_found)} partly quantized MoE tensors are not in "
+                "the base checkpoint, so their unquantized experts cannot be kept "
+                "in full precision. Re-run those shards (quantize_by_shard.py "
+                "--redo-records). First few:\n  "
+                + "\n  ".join(sorted(partial_not_found)[:20])
             )
-            for key in sorted(partial_not_found):
-                print("  ", key)
 
         if total_shards > 1:
             index = {
