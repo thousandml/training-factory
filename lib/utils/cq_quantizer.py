@@ -577,14 +577,27 @@ def discover_native_vllm_quantization_targets_from_state(
         if _is_checkpoint_weight_name(e.name, e.shape)
     }
 
-    embedding_targets, embedding_consumed = _discover_ngram_embedding_targets(
-        entries,
-        verbose=verbose,
-    )
+    if os.environ.get("CQ_SKIP_NGRAM") == "1":
+        # Keep the n-gram embedding table in 16-bit (left out of CQ entirely). Transformers keeps
+        # this table out of GPU placement, so it costs host RAM rather than GPU memory.
+        embedding_targets = []
+        embedding_consumed = {
+            e.name for e in entries if _parse_ngram_embedding_entry(e) is not None
+        }
+        print(
+            f"[CQ] CQ_SKIP_NGRAM=1: keeping {len(embedding_consumed)} n-gram embedding "
+            "shards in 16-bit",
+            flush=True,
+        )
+    else:
+        embedding_targets, embedding_consumed = _discover_ngram_embedding_targets(
+            entries,
+            verbose=verbose,
+        )
     consumed: set[str] = set(embedding_consumed)
     targets: list[QuantizationTarget] = list(embedding_targets)
 
-    if ngram_key_entries and not embedding_targets:
+    if ngram_key_entries and not embedding_targets and not embedding_consumed:
         preview = "\n".join(
             f"  {e.name} shape={tuple(e.shape)}"
             for e in ngram_key_entries[:20]
