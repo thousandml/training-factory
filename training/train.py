@@ -138,6 +138,12 @@ def main():
     tokenizer = getattr(processor, 'tokenizer', None) if processor is not None else None
     if tokenizer is None:
         tokenizer = AutoTokenizer.from_pretrained(a.model, trust_remote_code=a.trust_remote_code)
+    if not getattr(tokenizer, 'chat_template', None):
+        from chat_template import ensure_chat_template
+        try:
+            ensure_chat_template(tokenizer, a.model, a.trust_remote_code)
+        except ValueError as exc:
+            print(f'note: {exc} (only needed for chat-format data)')
     if tokenizer.pad_token_id is None:
         if tokenizer.eos_token_id is None:
             raise ValueError('Tokenizer needs a pad or EOS token')

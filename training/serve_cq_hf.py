@@ -38,6 +38,8 @@ def load(a):
     model.eval()
     from transformers import AutoTokenizer
     tokenizer = AutoTokenizer.from_pretrained(a.model, trust_remote_code=a.trust_remote_code)
+    from chat_template import ensure_chat_template
+    ensure_chat_template(tokenizer, a.model, a.trust_remote_code)
     return model, tokenizer
 
 
