@@ -28,14 +28,25 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
     model, cfg = causal_lm_skeleton(root, trust_remote_code=trust_remote_code, text_only=text_only)
     # Routed MoE experts: one CQ record per expert, served by cq_experts (not plan_records).
     import cq_experts
+    import ngram_residual
+    index, mtp_dropped = ngram_residual.drop_unmodeled_mtp(index, model)
+    if mtp_dropped:
+        print(f'skipping {mtp_dropped} CQ records of the MTP head (not part of the Transformers model)')
     index, expert_groups = cq_experts.split_expert_records(index)
+    cpu_params = ngram_residual.no_placement_names(model)
     dmap = None
     if split_model:
         import multi_gpu
         dmap = multi_gpu.split_device_map(model)
         print(f'multi-GPU: CQ model split as {multi_gpu.describe(dmap)}')
 
+    if split_model and cpu_params:
+        raise ValueError('--split-model does not support models with a CPU-resident n-gram table yet; '
+                         'use one GPU (the table stays in system RAM)')
+
     def device_of(name):
+        if name in cpu_params:
+            return torch.device('cpu')
         if dmap is None:
             return torch.device('cuda')
         return multi_gpu.device_for(name, dmap)
@@ -112,12 +123,17 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
     alias_lookup = {name: group for group in aliases.values() for name in group}
     residual_targets = {**dict(model.named_parameters(remove_duplicate=False)),
                         **dict(model.named_buffers(remove_duplicate=False))}
+    ngram_parts = {}
     for filename in files:
         with safe_open(str(root / filename), framework='pt', device='cpu') as f:
             for key in f.keys():
                 if key.endswith('.weight') and key[:-7] in destinations:
                     continue
                 if expert_sources and cq_experts.is_replaced(key, expert_sources):
+                    continue
+                part = ngram_residual.ngram_part(key)
+                if part is not None:
+                    ngram_parts.setdefault(part[0], {})[part[1]] = (filename, key)
                     continue
                 destination = resolve_residual(key, residual_targets, text_only=text_only)
                 if destination is None:
@@ -141,13 +157,25 @@ def load_model(path, mapping_path=None, trust_remote_code=False, *, text_only=Fa
                 for alias in alias_lookup.get(destination, [destination]):
                     p, _, a = alias.rpartition('.')
                     setattr(model.get_submodule(p) if p else model, a, value)
+    if ngram_parts:
+        tables = ngram_residual.load_tables(
+            root, files, ngram_parts, residual_targets,
+            lambda n: resolve_residual(n, residual_targets, text_only=text_only), torch.float16)
+        for destination, table in tables.items():
+            value = torch.nn.Parameter(table, requires_grad=False)
+            for alias in alias_lookup.get(destination, [destination]):
+                p, _, a = alias.rpartition('.')
+                setattr(model.get_submodule(p) if p else model, a, value)
+            gib = table.numel() * table.element_size() / 2**30
+            where = 'system RAM' if destination in cpu_params else 'the GPU'
+            print(f'n-gram table {destination}: {list(table.shape)}, {gib:.1f} GiB in {where}')
     missing = [name for name, value in list(model.named_parameters()) + list(model.named_buffers()) if value.is_meta]
     if missing:
         raise ValueError(f'Unloaded tensors: {missing[:30]}')
     if not destinations:
         raise ValueError('No CQ linear layers found')
     if dmap is None:
-        model.to('cuda')
+        ngram_residual.move_to_cuda_except(model, cpu_params)
     else:
         from accelerate import dispatch_model
         model = dispatch_model(model, device_map=dmap)

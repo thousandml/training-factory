@@ -21,6 +21,8 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
         raise ValueError('Manifest duplicates or shard-index mismatch')
     model, cfg = causal_lm_skeleton(root, text_only=text_only, trust_remote_code=trust_remote_code)
     import cq_experts
+    import ngram_residual
+    index, mtp_dropped = ngram_residual.drop_unmodeled_mtp(index, model)
     index_all = index
     index, expert_groups = cq_experts.split_expert_records(index)
     fallback_ids = {}
@@ -77,12 +79,18 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
     targets = {**parameters,**buffers}
     loaded = set()
     covered_alias_ids = set()
+    ngram_rows = {}
     for filename in files:
         with safe_open(str(root / filename),framework='pt',device='cpu') as f:
             for name in f.keys():
                 if name.endswith('.weight') and name[:-7] in quantized:
                     continue
                 if expert_sources and cq_experts.is_replaced(name, expert_sources):
+                    continue
+                part = ngram_residual.ngram_part(name)
+                if part is not None:
+                    shape = f.get_slice(name).get_shape()
+                    ngram_rows.setdefault(part[0], {})[part[1]] = shape
                     continue
                 destination = resolve_residual(name, targets, text_only=text_only)
                 if destination is None:
@@ -94,6 +102,20 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
                     raise ValueError(f'Residual shape mismatch: {name} -> {destination}; checkpoint_shape={f.get_slice(name).get_shape()}, model_shape={list(targets[destination].shape)}, destination_quantized={destination.removesuffix(".weight") in quantized}. Check whether this projection is represented by a fused CQ record or has an architecture-specific layout.')
                 loaded.add(destination)
                 covered_alias_ids.add(id(targets[destination]))
+    ngram_report = {}
+    if ngram_rows:
+        ngram_residual.check_parts(ngram_rows)
+        for base, by_index in ngram_rows.items():
+            dest = resolve_residual(base + '.weight', targets, text_only=text_only)
+            if dest is None or dest not in targets:
+                raise ValueError(f'{base}: no matching n-gram embedding parameter in the model')
+            want = list(targets[dest].shape)
+            rows = sum(s[0] for s in by_index.values())
+            if any(s[1:] != want[1:] for s in by_index.values()) or rows != want[0]:
+                raise ValueError(f'{base}: {len(by_index)} shards with {rows} rows do not form {dest} {want}')
+            loaded.add(dest)
+            covered_alias_ids.add(id(targets[dest]))
+            ngram_report[dest] = {'shards': len(by_index), 'shape': want}
     missing = [n for n,t in parameters.items() if not (n.endswith('.weight') and n[:-7] in quantized)
                and n not in loaded and id(t) not in covered_alias_ids and n not in expert_param_names]
     if missing:
@@ -102,7 +124,9 @@ def inspect(path, mapping_path=None, *, text_only=False, trust_remote_code=False
             'records':len(plans), 'moe_expert_layers':len(expert_plans),
             'expert_records':sum(len(g) for g in expert_groups.values()),
             'experts_in_full_precision':sum(len(v) for v in fallback_ids.values()),'hf_quantized_projections':len(quantized),
-            'residual_tensors':len(loaded),'plans':plans,
+            'residual_tensors':len(loaded),'mtp_records_skipped':mtp_dropped,
+            'ngram_tables_16bit':ngram_report,
+            'cpu_resident_params':sorted(ngram_residual.no_placement_names(model)),'plans':plans,
             'note':'Header/layout audit only; CUDA numerical parity and vLLM LoRA support are separate tests.'}
 
 if __name__ == '__main__':
