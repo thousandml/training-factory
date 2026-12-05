@@ -322,14 +322,26 @@ def main():
         # Only marks the shards; run again without --redo-records (one or several GPUs) to do them.
         redo_shards(a.redo_records, index_path, files, renamings, converters, keys, base_prefix, progress)
         return
-    mine = [(i, n) for i, n in enumerate(files) if not sharded or i % a.gpu_count == a.gpu_index]
-    log(f'{model_type}: {len(files)} source shards, {len(mine)} for this process')
+    # Several processes share the pending shards: each claims a shard with an atomic mkdir, so a
+    # GPU that finishes early takes over shards another one has not started. Starting with this
+    # process's own share keeps the processes apart at first.
+    order = sorted(range(len(files)), key=lambda i: (i % a.gpu_count != a.gpu_index, i)) if sharded \
+        else list(range(len(files)))
+    mine = [(i, files[i]) for i in order]
+    pending = sum(not os.path.exists(os.path.join(progress, f'{i:05d}.done')) for i, _ in mine)
+    log(f'{model_type}: {len(files)} source shards, {pending} still to do')
 
     since_merge = 0
     for i, name in mine:
         marker = os.path.join(progress, f'{i:05d}.done')
         if os.path.exists(marker):
             continue
+        if sharded:
+            claim = os.path.join(progress, f'{i:05d}.claim')
+            try:
+                os.mkdir(claim)
+            except FileExistsError:
+                continue   # another process has it (or crashed on it: clear *.claim before relaunching)
         started = time.time()
         log(f'[{i + 1}/{len(files)}] {name}: download')
         tensors, unexpected = convert_shard(source.path(name), renamings, converters, keys, base_prefix)
@@ -372,6 +384,8 @@ def main():
         with open(marker, 'w') as f:
             json.dump({'shard': name, 'seconds': round(time.time() - started),
                        'quantized': stats.get('quantized_targets'), 'resumed': stats.get('resumed_targets')}, f)
+        if sharded:
+            shutil.rmtree(os.path.join(progress, f'{i:05d}.claim'), ignore_errors=True)
         log(f'[{i + 1}/{len(files)}] done in {(time.time() - started) / 60:.1f} min '
             f'({stats.get("quantized_targets")} new CQ records)')
         since_merge += 1
