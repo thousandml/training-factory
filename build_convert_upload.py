@@ -836,6 +836,15 @@ def copy_non_weight_files(src: Path, dst: Path) -> None:
     """
     for item in src.iterdir():
         if item.is_dir():
+            # Small metadata folders (e.g. Qwen4's tokenizer-compat/ with its Jinja chat
+            # template) are copied whole; folders holding weights or caches are not.
+            if item.name in ("quantization_data", ".cache", ".git") or item.name.startswith("."):
+                continue
+            if any(p.name.endswith(WEIGHT_SUFFIXES) for p in item.rglob("*") if p.is_file()):
+                continue
+            target = dst / item.name
+            if not target.exists():
+                shutil.copytree(item, target)
             continue
 
         name = item.name
