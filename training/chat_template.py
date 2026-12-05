@@ -34,10 +34,24 @@ def _from_files(model_dir):
     return None, None
 
 
+def has_own_chat_encoding(tokenizer):
+    """True when the tokenizer class (remote code, e.g. Qwen4's tokenization_qwen4.py) formats chats
+    in its own apply_chat_template instead of a Jinja template."""
+    try:
+        from transformers import PreTrainedTokenizerBase
+    except ImportError:
+        return False
+    own = getattr(type(tokenizer), 'apply_chat_template', None)
+    return own is not None and own is not PreTrainedTokenizerBase.apply_chat_template
+
+
 def ensure_chat_template(tokenizer, model_dir, trust_remote_code=False):
     """Give the tokenizer a chat template if it has none. Returns where it came from, or None."""
     if getattr(tokenizer, 'chat_template', None):
         return 'tokenizer'
+    if has_own_chat_encoding(tokenizer):
+        print(f'chat formatting from the model\'s own tokenizer code ({type(tokenizer).__name__})')
+        return 'tokenizer code'
     template, source = _from_files(model_dir)
     if template is None:
         try:

@@ -69,9 +69,11 @@ def make_handler(model, tokenizer, name, lock):
                 messages = req['messages']
                 max_tokens = int(req.get('max_tokens') or 256)
                 temperature = float(req.get('temperature', 0.0))
-                ids = tokenizer.apply_chat_template(messages, add_generation_prompt=True, return_tensors='pt',
-                                                    return_dict=True)
-                ids = {k: v.to(device) for k, v in ids.items()}
+                ids = tokenizer.apply_chat_template(messages, add_generation_prompt=True, tokenize=True,
+                                                    return_tensors='pt', return_dict=True)
+                if isinstance(ids, torch.Tensor):
+                    ids = {'input_ids': ids}
+                ids = {k: v.to(device) for k, v in dict(ids).items() if isinstance(v, torch.Tensor)}
                 kwargs = dict(max_new_tokens=max_tokens, do_sample=temperature > 0)
                 if temperature > 0:
                     kwargs.update(temperature=temperature, top_p=float(req.get('top_p', 1.0)))
