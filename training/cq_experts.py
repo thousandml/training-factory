@@ -13,6 +13,7 @@ Supported experts modules (by class name):
   ErgoExperts            up_proj [E, H, I] (stored [in, out]), ReLU^2, per-expert output RMSNorm
   Inkling2LoopExperts    gate_up_proj [E, 2I, H], softcapped SwiGLU, down_proj [E, H, I]
   Inkling2Experts        same as Inkling2LoopExperts
+  Qwen4MoeTextExperts    gate_up_proj [E, 2I, H], SwiGLU (act(gate) * up), down_proj [E, H, I]
 """
 import re
 import types
@@ -115,11 +116,32 @@ def _inkling_forward(self, hidden_states, top_k_index, top_k_weights):
     return final.to(hidden_states.dtype)
 
 
+def _swiglu_forward(self, hidden_states, top_k_index, top_k_weights):
+    """Experts.forward for fused gate_up SwiGLU experts (Qwen4 MoE) with CQ experts."""
+    act_fn = self.act_fn
+
+    def act(h):
+        gate, up = h.chunk(2, dim=-1)
+        return act_fn(gate) * up
+
+    k = top_k_index.size(1)
+    x = hidden_states.repeat_interleave(k, dim=0) if k > 1 else hidden_states
+    flat = top_k_index.reshape(-1)
+    routed = self.cq_bank.per_row(x, flat, act)
+    valid = (flat >= 0) & (flat < self.num_experts)
+    routed = routed * top_k_weights.reshape(-1, 1).to(routed.dtype) * valid.unsqueeze(-1)
+    final = torch.zeros_like(hidden_states)
+    tokens = torch.arange(hidden_states.shape[0], device=hidden_states.device).repeat_interleave(k)
+    final.index_add_(0, tokens, routed.to(final.dtype))
+    return final
+
+
 ARCHITECTURES = {
     # in_out: the checkpoint stores this module's experts [E, in, out] (Ergo)
     'ErgoExperts': {'w1': 'up_proj', 'w2': 'down_proj', 'forward': _ergo_forward, 'in_out': True},
     'Inkling2LoopExperts': {'w1': 'gate_up_proj', 'w2': 'down_proj', 'forward': _inkling_forward},
     'Inkling2Experts': {'w1': 'gate_up_proj', 'w2': 'down_proj', 'forward': _inkling_forward},
+    'Qwen4MoeTextExperts': {'w1': 'gate_up_proj', 'w2': 'down_proj', 'forward': _swiglu_forward},
 }
 
 
