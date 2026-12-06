@@ -23,10 +23,17 @@ WORKDIR /opt/training-factory
 # Same steps as a user install (protected binaries, CQ inference, training stack).
 RUN git config --global --add safe.directory /opt/training-factory && git lfs update --force && python -m pip install hf_transfer && bash install.sh && hf --version
 
+# Packages pulled in by the base image / dependencies that were built for a different torch:
+# mslk (torchao's optional FP8 kernels) breaks `from transformers import Trainer` with an
+# undefined-symbol error, and xformers cannot load either. Both are optional; remove them.
+RUN python -m pip uninstall -y mslk xformers || true
+
 # Fail the build if anything the CLI relies on is missing (same checks as the
-# inference Dockerfile, plus the training stack; unsloth needs a GPU to import).
+# inference Dockerfile, plus the training stack and the imports train.py does first;
+# unsloth needs a GPU to import).
 # Written without a heredoc so it also works with Docker's legacy builder.
 RUN python -c "import torch, vllm, cq, cq.runtime_ops, cq.cq_kernels, cq.gcmp_dense, peft, trl; \
+from transformers import AutoTokenizer, AutoProcessor, Trainer, TrainingArguments; \
 from vllm.model_executor.layers.quantization import get_quantization_config as g; \
 print('vLLM', vllm.__version__, '| torch', torch.__version__, '| CQ:', g('cq')); \
 print('GCMP multi-adapter op:', hasattr(torch.ops.my_qlinear, 'gcmp_delta_multi'))"

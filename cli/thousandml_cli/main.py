@@ -27,7 +27,7 @@ import urllib.error
 
 import yaml
 
-from . import gpu_select, remote_resolve
+from . import gpu_select, remote_resolve, sky_patches
 
 DEFAULT_IMAGE = os.environ.get('THOUSANDML_IMAGE', 'docker:thousandml/training-factory:latest')
 DEFAULT_MODEL = 'Qwen/Qwen3.8-27B'
@@ -222,6 +222,8 @@ def run(cmd, dry):
         return 0
     if not shutil.which(cmd[0]):
         sys.exit('SkyPilot is not installed: pip install "skypilot[aws]" (or [gcp], [azure], [runpod], [kubernetes])')
+    if cmd[:2] in (['sky', 'launch'], ['sky', 'serve'], ['sky', 'check']):
+        sky_patches.ensure(verbose=cmd[1] == 'check')
     return subprocess.call(cmd)
 
 

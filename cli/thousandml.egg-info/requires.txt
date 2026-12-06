@@ -1,0 +1,17 @@
+pyyaml>=6
+skypilot<0.15,>=0.14.3
+
+[aws]
+skypilot[aws]<0.15,>=0.14.3
+
+[azure]
+skypilot[azure]<0.15,>=0.14.3
+
+[gcp]
+skypilot[gcp]<0.15,>=0.14.3
+
+[kubernetes]
+skypilot[kubernetes]<0.15,>=0.14.3
+
+[runpod]
+skypilot[runpod]<0.15,>=0.14.3

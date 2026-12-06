@@ -1,0 +1,80 @@
+"""Small fixes to the installed SkyPilot, applied automatically by the CLI.
+
+RunPod: SkyPilot 0.14.x reads the pod's SSH port from RunPod's v2 REST API, which
+can return ssh.direct = null and runtime.ports = null for a running pod even
+though port 22 is mapped. SkyPilot then waits forever at "Waiting for instances
+to be ready (0/1)". The fix adds a fallback that asks RunPod's GraphQL API (the
+`runpod` SDK, installed by skypilot[runpod]) for the port mapping.
+
+Each patch is idempotent. Provisioning runs inside the SkyPilot API server, so
+after a new patch the server is restarted (the next sky command starts it again).
+"""
+import importlib.util
+import pathlib
+import subprocess
+import sys
+
+MARK = '# thousandml: graphql ssh fallback'
+
+_RUNPOD_OLD = """    if ssh is None and 22 in info['port2endpoint']:
+        ssh = info['port2endpoint'][22]
+"""
+_RUNPOD_NEW = _RUNPOD_OLD + f"""    if ssh is None:  {MARK}
+        ssh = _thousandml_graphql_ssh(pod['id'])
+"""
+_RUNPOD_HELPER = f'''
+
+def _thousandml_graphql_ssh(pod_id):  {MARK}
+    try:
+        import runpod as _sdk
+        _sdk.api_key = runpod._get_api_key()
+        rt = (_sdk.get_pod(pod_id) or {{}}).get('runtime') or {{}}
+        for p in rt.get('ports') or []:
+            if (p.get('privatePort') == 22 and p.get('type') == 'tcp' and
+                    p.get('isIpPublic') and p.get('ip') and p.get('publicPort')):
+                return {{'host': p['ip'], 'port': p['publicPort']}}
+    except Exception:  # pylint: disable=broad-except
+        pass
+    return None
+'''
+
+
+def _sky_file(rel):
+    spec = importlib.util.find_spec('sky')
+    if spec is None or not spec.submodule_search_locations:
+        return None
+    path = pathlib.Path(list(spec.submodule_search_locations)[0]) / rel
+    return path if path.exists() else None
+
+
+def patch_runpod_ssh():
+    """Returns 'patched', 'ok' (already patched or not needed) or 'skipped'."""
+    path = _sky_file('provision/runpod/utils.py')
+    if path is None:
+        return 'ok'                        # SkyPilot or its RunPod support not installed
+    src = path.read_text()
+    if MARK in src:
+        return 'ok'
+    if _RUNPOD_OLD not in src:
+        return 'skipped'                   # a SkyPilot version this patch does not know
+    try:
+        path.write_text(src.replace(_RUNPOD_OLD, _RUNPOD_NEW, 1) + _RUNPOD_HELPER)
+    except OSError as e:
+        print(f'warning: could not patch SkyPilot for RunPod ({e}); RunPod launches may hang at '
+              f'"Waiting for instances to be ready"', file=sys.stderr)
+        return 'skipped'
+    return 'patched'
+
+
+def ensure(verbose=False):
+    """Apply all patches; restart the SkyPilot API server if anything changed."""
+    status = patch_runpod_ssh()
+    if status == 'patched':
+        print('note: patched SkyPilot so RunPod launches find the pod SSH port; restarting the SkyPilot API server',
+              file=sys.stderr)
+        subprocess.run(['sky', 'api', 'stop'], capture_output=True)
+    elif status == 'skipped' and verbose:
+        print('warning: this SkyPilot version is not one the RunPod fix was written for; '
+              'if a RunPod launch hangs at "Waiting for instances to be ready", '
+              'pip install "skypilot[runpod]==0.14.3"', file=sys.stderr)
+    return status

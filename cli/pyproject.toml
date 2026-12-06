@@ -4,17 +4,17 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "thousandml"
-version = "0.2.0"
+version = "0.2.1"
 description = "Train and serve ThousandML (CQ + GCMP) models on your own cloud with one command"
 requires-python = ">=3.9"
-dependencies = ["pyyaml>=6", "skypilot>=0.10"]
+dependencies = ["pyyaml>=6", "skypilot>=0.14.3,<0.15"]
 
 [project.optional-dependencies]
-aws = ["skypilot[aws]>=0.10"]
-gcp = ["skypilot[gcp]>=0.10"]
-azure = ["skypilot[azure]>=0.10"]
-runpod = ["skypilot[runpod]>=0.10"]
-kubernetes = ["skypilot[kubernetes]>=0.10"]
+aws = ["skypilot[aws]>=0.14.3,<0.15"]
+gcp = ["skypilot[gcp]>=0.14.3,<0.15"]
+azure = ["skypilot[azure]>=0.14.3,<0.15"]
+runpod = ["skypilot[runpod]>=0.14.3,<0.15"]
+kubernetes = ["skypilot[kubernetes]>=0.14.3,<0.15"]
 
 [project.scripts]
 thousandml = "thousandml_cli.main:main"
