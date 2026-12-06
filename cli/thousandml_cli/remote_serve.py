@@ -62,6 +62,8 @@ if gcmp:
     with open('/tmp/adapters.json', 'w') as f:
         json.dump(gcmp, f, indent=1)
     os.environ['CQ_GCMP_ADAPTERS'] = '/tmp/adapters.json'
+    # per-request adapter selection hooks vLLM's V1 model runner (also set by newer CQ plugins)
+    os.environ.setdefault('VLLM_USE_V2_MODEL_RUNNER', '0')
 if lora:
     cmd += ['--enable-lora', '--max-lora-rank', str(rank),
             '--max-loras', str(min(len(lora), max_loras)), '--max-cpu-loras', str(len(lora)),
