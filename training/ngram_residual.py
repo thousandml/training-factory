@@ -101,3 +101,12 @@ def move_to_cuda_except(model, cpu_names):
     model.to('cuda')
     for parent, attr, value in stash.values():
         setattr(parent, attr, value)
+    if cpu_names:
+        # Tell the HF Trainer (and Accelerate) the model is already placed across devices, so it
+        # doesn't move it to the GPU at startup -- which would bring the 38 GiB table back.
+        dmap = {'': torch.cuda.current_device()}
+        for name in cpu_names:
+            dmap[name.rpartition('.')[0]] = 'cpu'
+        model.hf_device_map = dmap
+        model.is_parallelizable = True
+        model.model_parallel = True
