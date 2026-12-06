@@ -198,7 +198,10 @@ def train_task(a):
 def serve_task(a):
     task = base_task(a.name, a)
     task['resources']['ports'] = 8000
-    task['envs'].update({'MAX_MODEL_LEN': str(a.max_model_len), 'MAX_LORAS': str(a.max_loras)})
+    task['envs'].update({'MAX_MODEL_LEN': str(a.max_model_len), 'MAX_LORAS': str(a.max_loras),
+                         'GPU_MEM_UTIL': str(a.gpu_memory_utilization)})
+    if a.vllm_args:
+        task['envs']['VLLM_ARGS'] = a.vllm_args
     if a.adapters:
         mount(task, '/adapters', a.adapters)
     lo, _, hi = a.replicas.partition('-')
@@ -282,6 +285,11 @@ def main(argv=None):
     s.add_argument('--target-qps', type=float, default=2.0, help='autoscaling target requests/s per replica')
     s.add_argument('--max-model-len', type=int, default=8192)
     s.add_argument('--max-loras', type=int, default=16, help='LoRA only: adapters kept on the GPU at once')
+    s.add_argument('--gpu-memory-utilization', type=float, default=0.85,
+                   help='fraction of GPU memory vLLM may use (default %(default)s; leaves room for CQ '
+                        'scratch buffers during CUDA-graph capture)')
+    s.add_argument('--vllm-args', help='extra flags passed to vllm serve; use = because they start with dashes, '
+                        'e.g. --vllm-args="--enforce-eager"')
     s.add_argument('--single', action='store_true',
                    help='run on one plain machine (no service controller or autoscaling); good for testing. '
                         'Endpoint: sky status --endpoint 8000 NAME')
