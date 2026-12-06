@@ -260,11 +260,17 @@ import fla
 # Import the parent package first: Zoo deliberately rejects standalone imports.
 # Do not call FastLanguageModel.from_pretrained or apply Unsloth model patches;
 # CQ remains responsible for its own quantized projection modules.
-import unsloth
-import unsloth_zoo.gradient_checkpointing as gc
-assert callable(getattr(gc, 'patch_unsloth_smart_gradient_checkpointing', None)), (
-    'Installed unsloth-zoo lacks the checkpointing API expected by training/unsloth_compat.py'
-)
+# Unsloth refuses to import without a GPU, and `docker build` has none: check it only when a
+# GPU is present (it is checked again the first time training runs on a GPU).
+if torch.cuda.is_available():
+    import unsloth
+    import unsloth_zoo.gradient_checkpointing as gc
+    assert callable(getattr(gc, 'patch_unsloth_smart_gradient_checkpointing', None)), (
+        'Installed unsloth-zoo lacks the checkpointing API expected by training/unsloth_compat.py'
+    )
+    unsloth_status = "Unsloth + Zoo checkpointing API: OK"
+else:
+    unsloth_status = "Unsloth import check skipped (no GPU visible, e.g. during docker build)"
 from lib.utils import _cq_core
 from peft import LoraConfig, get_peft_model
 print("PyTorch:", torch.__version__)
@@ -274,7 +280,7 @@ print("CUDA available:", torch.cuda.is_available())
 if torch.cuda.is_available():
     print("GPU:", torch.cuda.get_device_name(0))
 print("flash-linear-attention (fla) import: OK")
-print("Unsloth + Zoo checkpointing API: OK")
+print(unsloth_status)
 print("ThousandML CQ imports: OK")
 PY
 
