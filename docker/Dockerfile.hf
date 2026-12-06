@@ -1,0 +1,31 @@
+# ThousandML Transformers-serving image: serves CQ models that the CQ vLLM plugin doesn't cover
+# yet (Amazon Ergo, Inkling 2 Mini, Qwen4) through training/serve_cq_hf.py, with optional GCMP
+# adapters. It is the full Training Factory image plus a newer Transformers for those models.
+#
+# Build from the repo root, after building the full image (docker/Dockerfile.full):
+#   docker build -f docker/Dockerfile.full -t thousandml/training-factory:latest .
+#   docker build -f docker/Dockerfile.hf -t thousandml/cq:4bit-hf .
+#   docker push thousandml/cq:4bit-hf
+#
+# Run:
+#   docker run --rm --gpus all -p 8000:8000 -e HF_TOKEN -v cq-models:/models \
+#     thousandml/cq:4bit-hf serve-cq thousandml/Inkling-2-Mini-CQ-4bit
+ARG BASE=thousandml/training-factory:latest
+FROM ${BASE}
+
+# Ergo, Inkling 2 Mini and Qwen4 need Transformers 5.26+ (the base pins an older one for vLLM,
+# which this image does not use). tiktoken is needed by Qwen4's tokenizer.
+RUN python -m pip install "transformers==5.26.*" tiktoken && \
+    python -c "import transformers, tiktoken, torch; \
+from transformers import AutoConfig; \
+print('transformers', transformers.__version__, '| torch', torch.__version__)"
+
+COPY docker/serve-cq-hf.sh /usr/local/bin/serve-cq
+RUN chmod +x /usr/local/bin/serve-cq && \
+    cd /opt/training-factory/training && python -c "import serve_cq_hf, load_model, cq_experts, ngram_residual, chat_template"
+
+ENV HF_HUB_ENABLE_HF_TRANSFER=1 MODELS_DIR=/models
+VOLUME ["/models"]
+EXPOSE 8000
+ENTRYPOINT []
+CMD ["serve-cq", "--help"]
