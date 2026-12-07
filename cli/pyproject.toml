@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "thousandml"
-version = "0.2.2"
+version = "0.2.3"
 description = "Train and serve ThousandML (CQ + GCMP) models on your own cloud with one command"
 readme = "README.md"
 requires-python = ">=3.9"
