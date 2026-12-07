@@ -1,1 +1,0 @@
-"""ThousandML command-line tool."""

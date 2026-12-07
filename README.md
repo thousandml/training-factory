@@ -11,11 +11,12 @@
 > to check the files' checksums and network traffic yourself. Free during early access; see
 > [LICENSE.md](LICENSE.md).
 
-Training Factory fine-tunes open LLMs on your own GPUs. It has three parts:
+Training Factory fine-tunes open LLMs on your own GPUs. It has four parts:
 
 - **GCMP adapters.** 2.9M trainable parameters for a 27B model, where LoRA r=32 needs ~159M. Adapter files are ~5.8 MB for GCMP vs ~319 MB for LoRA r=32, both in bf16 (55× smaller). GCMP works on full-precision (BF16/FP16) models and on 4-bit bases.
 - **CQ 4-bit quantization** (optional). It needs no calibration data. On Qwen3.8-27B, the CQ base matches the full-precision model on all 9 benchmarks we ran, in an 18 GB checkpoint.
 - **vLLM serving.** One base model serves many GCMP adapters, on a CQ 4-bit base or a full-precision (BF16/FP16) one. Each request picks its adapter, and requests for different adapters share a batch.
+- **The `thousandml` CLI.** One command trains an adapter on a GPU in your own cloud account (RunPod, AWS, GCP, Azure, Lambda, Kubernetes and others), and one more serves it behind an OpenAI-compatible endpoint. Your data and adapters never leave your account.
 
 ## GCMP at a glance (Qwen3.8-27B)
 
@@ -36,6 +37,82 @@ Training Factory fine-tunes open LLMs on your own GPUs. It has three parts:
 Each row is explained, with significance tests, in [Results](#results). [Reproduce the benchmarks](#reproduce-the-benchmarks) has every command.
 
 ## Quick start
+
+There are three ways to start. Pick one:
+
+| | You need | Good for |
+|---|---|---|
+| [**A. Your own cloud, one command**](#a-your-own-cloud-with-the-thousandml-cli) | a cloud account (RunPod, AWS, GCP, ...); no GPU of your own | trying it in minutes, training and serving without setting up a machine |
+| [**B. Docker**](#b-docker) | an NVIDIA GPU and Docker | serving a CQ model with no installation |
+| [**C. Install on your machine**](#c-install-on-your-machine) | an NVIDIA GPU, Linux or WSL2 | full control, the benchmarks, your own scripts |
+
+### A. Your own cloud with the `thousandml` CLI
+
+The CLI runs on your laptop (Linux, macOS or WSL2; no GPU needed). It starts a GPU in your cloud account with [SkyPilot](https://github.com/skypilot-org/skypilot), runs the job inside our image, and stops the machine when you tell it to. ThousandML never sees your data, your adapters or your credentials.
+
+```bash
+python3 -m venv ~/venv-tml && source ~/venv-tml/bin/activate
+pip install "thousandml[runpod]"                 # or [aws], [gcp], [azure], [kubernetes]
+thousandml check                                  # shows which clouds your credentials can use
+```
+
+Train a GCMP adapter on your data (JSONL, `{"text": ...}` or `{"messages": [...]}` per line):
+
+```bash
+thousandml train my-first --model Qwen/Qwen3-8B --data ./train.jsonl --output ./adapters \
+  --max-steps 200 --cloud runpod --gpus A40:1 --disk 100
+rsync -Pavz my-first:/outputs/my-first ./adapters/      # copy the adapter home (it's a few MB)
+thousandml down my-first                               # stop the GPU
+```
+
+Serve it behind an OpenAI-compatible endpoint, then call it with the adapter's name:
+
+```bash
+thousandml serve my-api --model Qwen/Qwen3-8B --adapters ./adapters --cloud runpod --gpus A40:1 --disk 100 --single
+URL=$(sky status --endpoint 8000 my-api)
+curl -s $URL/v1/chat/completions -H 'Content-Type: application/json' \
+  -d '{"model": "my-first", "messages": [{"role": "user", "content": "Hi"}]}'
+thousandml down my-api
+```
+
+The CLI picks the CQ 4-bit base automatically when `thousandml/<model>-CQ-4bit` exists, and NF4 otherwise. `"model": "base"` answers with no adapter. With a bucket (`--output s3://...`), training stops the machine on its own and the adapter lands in the bucket.
+
+**Tested end to end on RunPod** (one A40 48 GB, Qwen3-8B, CQ 4-bit base, GCMP, 20 steps on a 50-row file):
+
+| Step | Result |
+|---|---|
+| `thousandml train` to a running GPU | about 6 min, mostly pulling the image onto a fresh machine; about a minute when you reuse the machine |
+| Training, 20 steps (batch 1 × 4) | 58 s, 2.6 s/step, loss 4.73 → 0.83 |
+| Peak GPU memory in training | 6.8 GiB |
+| Adapter | 2.9 MB, 1.4M trainable parameters over 252 projections |
+| `thousandml serve` | base and adapter behind one endpoint, model loads in 3 s (5.9 GiB) |
+
+All flags, buckets, autoscaling and the full option list: [docs/CLOUD.md](docs/CLOUD.md).
+
+### B. Docker
+
+Serve any CQ model with vLLM, with nothing installed but Docker and the NVIDIA Container Toolkit:
+
+```bash
+docker run --rm --gpus all -p 8000:8000 -e HF_TOKEN="$HF_TOKEN" \
+  docker.io/thousandml/cq:4bit-main \
+  vllm serve thousandml/Qwen3.8-27B-CQ-4bit --quantization cq
+```
+
+On WSL2, add `-e VLLM_WSL2_ENABLE_PIN_MEMORY=1`. Models vLLM can't serve yet (Qwen4, Ergo, Inkling 2 Mini) run through Transformers in a second image:
+
+```bash
+docker run --rm --gpus all -p 8000:8000 -e HF_TOKEN="$HF_TOKEN" -v cq-models:/models \
+  thousandml/cq:4bit-hf serve-cq thousandml/Qwen4-35B-A3B-CQ-4bit
+```
+
+| Image | What's inside |
+|---|---|
+| `thousandml/cq:4bit-main` | vLLM with the CQ plugin and GCMP serving |
+| `thousandml/cq:4bit-hf` | Transformers serving (`serve-cq MODEL`), for architectures vLLM doesn't run yet |
+| `thousandml/training-factory:latest` | everything: training (CQ, NF4, BF16), GCMP, vLLM. The CLI runs this one |
+
+### C. Install on your machine
 
 **Requirements:** Linux x86-64 or WSL2, an NVIDIA GPU, Conda and Python 3.12. The native kernels ship compiled and need a ThousandML license check. It's free during early access.
 
@@ -107,8 +184,6 @@ on one GPU, and standard Hugging Face loading with `--split-model` or `torchrun`
 GPU per process), so per-GPU speed is lower in those modes. `--loader unsloth` tries Unsloth under
 `torchrun`. With `--split-model` the GPUs take turns, so it lets you train bigger models, not train
 faster.
-
-**On your own cloud account** (AWS, GCP, Azure, RunPod, Lambda, Kubernetes and others), the `thousandml` CLI trains and serves with one command. See [docs/CLOUD.md](docs/CLOUD.md).
 
 ## Results
 
@@ -517,6 +592,10 @@ vllm serve ./models/Qwen3.8-27B-CQ-4bit --quantization cq
 
 Choose the adapter per request with the model name (`"model": "sql"`), or keep the base model name and pass `"vllm_xargs": {"gcmp_adapter": "sql"}`. `/v1/models` lists the adapters. All of them stay on the GPU, so no slot setting needs tuning.
 
+Per-request selection runs on vLLM's V1 model runner. vLLM 0.27 and newer pick their V2 runner by default for many models, so the CQ plugin sets `VLLM_USE_V2_MODEL_RUNNER=0` whenever `CQ_GCMP_ADAPTERS` is set. Don't override it to `1`, or every request will use the default adapter.
+
+**GPU memory on one card:** CQ layers use scratch buffers while vLLM captures CUDA graphs, which vLLM's memory profiling doesn't count. If startup fails with an out-of-memory error during `Capturing CUDA graphs`, pass `--gpu-memory-utilization 0.85` (the CLI does this by default).
+
 **Swapping a tenant without a restart:** start vLLM with `VLLM_SERVER_DEV_MODE=1 PYTHONPATH=training` and `--worker-extension-cls gcmp_swap_ext.GCMPSwap`, then replace the adapter in an existing slot:
 
 ```bash
@@ -542,12 +621,16 @@ Qwen3.x models start in thinking mode. Pass `"chat_template_kwargs": {"enable_th
 
 ## Models
 
-| Model | Hugging Face |
-|---|---|
-| Qwen3.8-27B | [thousandml/Qwen3.8-27B-CQ-4bit](https://huggingface.co/thousandml/Qwen3.8-27B-CQ-4bit) |
-| Llama-3.1-8B-Instruct | [thousandml/Llama-3.1-8B-Instruct-CQ-4bit](https://huggingface.co/thousandml/Llama-3.1-8B-Instruct-CQ-4bit) |
-| Llama-3.3-70B-Instruct | [thousandml/Llama-3.3-70B-Instruct-CQ-4bit](https://huggingface.co/thousandml/Llama-3.3-70B-Instruct-CQ-4bit) |
-| Qwen3-Coder-Next | [thousandml/Qwen3-Coder-Next-CQ-4bit](https://huggingface.co/thousandml/Qwen3-Coder-Next-CQ-4bit) |
+| Model | Hugging Face | Size | Serve with |
+|---|---|---:|---|
+| Qwen3.8-27B | [thousandml/Qwen3.8-27B-CQ-4bit](https://huggingface.co/thousandml/Qwen3.8-27B-CQ-4bit) | 18 GB | vLLM |
+| Qwen3-8B | [thousandml/Qwen3-8B-CQ-4bit](https://huggingface.co/thousandml/Qwen3-8B-CQ-4bit) | | vLLM |
+| Llama-3.1-8B-Instruct | [thousandml/Llama-3.1-8B-Instruct-CQ-4bit](https://huggingface.co/thousandml/Llama-3.1-8B-Instruct-CQ-4bit) | | vLLM |
+| Llama-3.3-70B-Instruct | [thousandml/Llama-3.3-70B-Instruct-CQ-4bit](https://huggingface.co/thousandml/Llama-3.3-70B-Instruct-CQ-4bit) | | vLLM |
+| Qwen3-Coder-Next | [thousandml/Qwen3-Coder-Next-CQ-4bit](https://huggingface.co/thousandml/Qwen3-Coder-Next-CQ-4bit) | | vLLM |
+| Qwen4-35B-A3B | [thousandml/Qwen4-35B-A3B-CQ-4bit](https://huggingface.co/thousandml/Qwen4-35B-A3B-CQ-4bit) | 61 GB | Transformers (`serve-cq`); 22 GB of GPU memory, 64 GB of RAM |
+| Inkling 2 Mini | [thousandml/Inkling-2-Mini-CQ-4bit](https://huggingface.co/thousandml/Inkling-2-Mini-CQ-4bit) | 15.4 GB | Transformers (`serve-cq`); one 48 GB GPU |
+| Amazon Ergo | [thousandml/Ergo-CQ-4bit](https://huggingface.co/thousandml/Ergo-CQ-4bit) | 645 GB | Transformers, multi-GPU |
 
 [All models →](https://huggingface.co/thousandml)
 
@@ -567,7 +650,9 @@ python build_convert_upload.py \
 
 The folder is then ready for `--model` in training and for `vllm serve --quantization cq`. Without `--no-upload`, step 2 also uploads the checkpoint to `--repo-id` (run `hf auth login` first). If step 2 fails after the shards are built, rerun it with `--skip-convert`.
 
-### Amazon Ergo and Inkling 2 Mini (preview)
+### Amazon Ergo, Inkling 2 Mini and Qwen4 (preview)
+
+Ready-made CQ checkpoints of all three are in the table above, so you only need the steps below to quantize them yourself. Every expert matrix in them passed CQ's -22 dB error check; the few that didn't (1,445 experts in Ergo) are kept in full precision instead of being forced into 4 bits.
 
 Both are mixture-of-experts models. CQ quantizes their routed experts one expert at a time, and the CQ trainer keeps those experts frozen in CQ while the adapters train on the attention layers (and on Ergo's dense and shared-expert layers). The 16-bit and 4-bit trainers pick the right layers automatically (`--targets auto`, see `training/model_presets.py`).
 
@@ -580,7 +665,7 @@ python tools/convert_to_bf16.py Amazon-FMR/Ergo-bf16 ./models/Ergo-bf16-hf
 
 For Ergo you can skip the 2.2 TB BF16 copy entirely: `python tools/quantize_by_shard.py Amazon-FMR/Ergo-bf16 --output ./models/Ergo-CQ-4bit --work ./ergo_work --repo-id YOUR_ORG/Ergo-CQ-4bit` downloads, converts, quantizes and deletes one shard at a time, so it needs about 700 GB of disk in total. Otherwise, quantize and build as above with the BF16 folder as the model, and train with `train.py` (CQ), `train_unsloth_16bit_gcmp.py` or `train_unsloth_nf4.py`. Full Ergo needs about 600 GB of GPU memory even in CQ, so plan on 8× H200 and `--split-model`.
 
-Serving: the CQ vLLM plugin does not cover these two architectures yet (vLLM itself only supports them in special builds). Until it does, `training/serve_cq_hf.py` serves a CQ checkpoint with a GCMP adapter through Transformers, with an OpenAI-compatible `/v1/chat/completions` endpoint. It is slow (one request at a time) and meant for trying a fine-tuned model.
+Serving: the CQ vLLM plugin does not cover these architectures yet (vLLM itself only supports them in special builds or newer releases). Until it does, `training/serve_cq_hf.py` serves a CQ checkpoint with a GCMP adapter through Transformers, with an OpenAI-compatible `/v1/chat/completions` endpoint; the `thousandml/cq:4bit-hf` Docker image runs it with no installation (see [Docker](#b-docker)). It is slow (one request at a time) and meant for trying a fine-tuned model. Qwen4 needs `--trust-remote-code` for its tokenizer, which `serve-cq` adds automatically.
 
 `training/test_new_models.sh` runs the whole path on 1-2 H100s: on the real Inkling 2 Mini, and on a small random Ergo with the real architecture.
 
@@ -661,7 +746,7 @@ DATA=data/dog/train EVAL=data/dog/eval PROMPTS=training/diffusion/dog_prompts.tx
 
   | | 1 GPU | Pipeline parallel | Tensor parallel |
   |---|:-:|:-:|:-:|
-  | Training (any base) | ✓ | – | – |
+  | Training (any base) | ✓ | ✓ `--split-model`; data parallel with `torchrun` | – |
   | vLLM serving, CQ base + GCMP or LoRA | ✓ | ✓ | – |
   | vLLM serving, full-precision base + GCMP | ✓ | untested | – |
   | Full-precision base + GCMP in Transformers | ✓ | – | – |
@@ -678,6 +763,8 @@ python -c "import torch, cq.cq_kernels; print('CUDA:', torch.cuda.is_available()
 - **Kernel import:** the module is `cq.cq_kernels`, not `cq_kernels`.
 - **Native binaries:** they must match your Python (3.12), CUDA and PyTorch versions.
 - **License:** set `THOUSANDML_LICENSE_KEY` / `THOUSANDML_LICENSE_URL` if your distribution needs a license.
+- **`thousandml` on RunPod waits forever at "Waiting for instances to be ready":** SkyPilot 0.14 can't read RunPod's new port API. The CLI patches SkyPilot automatically before each launch; if you call `sky` directly, run `thousandml check` once first.
+- **`Could not load the library 'mslk.so'` on import:** an older `thousandml/training-factory` image. Pull the latest image, or run `pip uninstall -y mslk` inside it.
 - **Windows line endings:** if you get a `bash\r` error, run `sed -i 's/\r$//' install.sh`.
 - **"Stale file handle" on a network disk:** don't edit a script while it's running from that disk. Run a copy from `/tmp`.
 

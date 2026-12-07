@@ -4,15 +4,19 @@
 
 ## Setup (5 minutes)
 
-```bash
-pip install "thousandml[aws]"          # or [gcp], [azure], [runpod], [kubernetes]
-sky check                              # confirms your cloud credentials work
+The CLI runs on your own computer (Linux, macOS or WSL2). It needs no GPU.
 
-export CQ_LICENSE_KEY=...              # from contact@thousandml.com
-export HF_TOKEN=...                    # only for private Hugging Face models
+```bash
+python3 -m venv ~/venv-tml && source ~/venv-tml/bin/activate
+pip install "thousandml[runpod]"                 # or [aws], [gcp], [azure], [kubernetes]
+thousandml check                               # confirms your cloud credentials work
+
+export HF_TOKEN=...                    # optional: faster downloads, and private Hugging Face models
 ```
 
-From a repo checkout you can also use `pip install "./cli[aws]"`.
+To use the latest code from the repo instead, run `pip install "./cli[runpod]"` from a checkout.
+
+Each cloud needs its credentials set up once, in SkyPilot's usual way. For RunPod: create an API key in the RunPod console, then run `runpod config` and paste it. `thousandml check` lists every cloud and says what's missing for each one.
 
 ## Train an adapter
 
@@ -28,6 +32,7 @@ thousandml train support-v1 \
 - **GPU:** SkyPilot picks the cheapest available one from `A100-80GB, H100, L40S, A40`. Use `--gpus H100:1` to choose, and `--spot` for spot pricing.
 - **Output:** the adapter lands in `s3://my-bucket/adapters/support-v1/`.
 - **Teardown:** the cluster shuts down when training finishes. Add `--keep` to leave it running.
+- **Local output folder:** with `--output ./adapters` the adapter is written on the cloud machine, so the CLI keeps the machine running and prints the command to copy it home: `rsync -Pavz support-v1:/outputs/support-v1 ./adapters/ && thousandml down support-v1`.
 - **LoRA:** `--adapter lora --rank 16` trains a LoRA baseline instead.
 
 ## Choose the base: CQ, NF4 or full precision
@@ -64,7 +69,8 @@ thousandml serve prod --adapters s3://my-bucket/adapters --replicas 1-4
   | Base | GCMP adapters | LoRA adapters |
   |---|---|---|
   | CQ | yes | yes |
-  | NF4 / BF16 | not yet | yes |
+  | BF16 | yes (adapters trained on that BF16 model) | yes |
+  | NF4 | not yet | yes |
 
   Put GCMP and LoRA adapters in separate folders and serve them as two services.
 
@@ -73,6 +79,14 @@ sky serve status prod                  # shows the endpoint URL
 curl http://<endpoint>/v1/chat/completions \
   -H 'Content-Type: application/json' \
   -d '{"model":"support-v1","messages":[{"role":"user","content":"Hi"}]}'
+```
+
+**One plain machine for testing:** `--single` skips SkyPilot's service controller and autoscaling and runs vLLM on one GPU machine. Its endpoint is `sky status --endpoint 8000 <name>`:
+
+```bash
+thousandml serve test-api --model Qwen/Qwen3-8B --adapters ./adapters --gpus A40:1 --single
+curl $(sky status --endpoint 8000 test-api)/v1/models
+thousandml down test-api
 ```
 
 ## Other commands
@@ -96,6 +110,26 @@ thousandml train ... --dry-run   # print the SkyPilot YAML without launching
 | `--disk` | 200 GB | Boot disk size |
 | `--image` | `thousandml/training-factory:latest` | Container image |
 
+Serving only:
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `--single` | off | One plain machine instead of a service (no autoscaling) |
+| `--replicas` | `1` | A number, or a range like `1-4` for autoscaling |
+| `--max-model-len` | 8192 | Longest prompt + answer, in tokens |
+| `--gpu-memory-utilization` | 0.85 | Share of GPU memory vLLM may use. It leaves room for CQ's buffers during CUDA graph capture; lower it if startup runs out of memory |
+| `--vllm-args` | | Extra `vllm serve` flags. Use `=` because they start with dashes: `--vllm-args="--enforce-eager"` |
+
+## Tested clouds
+
+| Cloud | Train | Serve | Notes |
+|---|:-:|:-:|---|
+| RunPod | ✓ | ✓ | A40 48 GB, Qwen3-8B CQ + GCMP. The first launch on a host spends about 6 minutes pulling the image |
+
+The CLI only uses standard SkyPilot features (a Docker image, file mounts, one port), so other SkyPilot clouds should work the same way. If you run it on one we haven't listed, please tell us in an [issue](https://github.com/thousandml/training-factory/issues), whether it worked or not.
+
+**RunPod and SkyPilot 0.14:** SkyPilot reads RunPod's new port API, which can leave a running pod's SSH and service ports empty. SkyPilot then waits forever at "Waiting for instances to be ready", and `sky status --endpoint` times out. The CLI patches the installed SkyPilot before every launch to read the ports from RunPod's other API; you'll see a one-time note when it does. It pins `skypilot>=0.14.3,<0.15`.
+
 ---
 
 ## Maintainers: build and push the image
@@ -104,16 +138,20 @@ The CLI runs everything inside one image that holds training, CQ kernels, GCMP a
 
 ```bash
 git lfs pull
-docker build -f docker/Dockerfile.full -t thousandml/training-factory:0.1.0 .
-docker tag thousandml/training-factory:0.1.0 thousandml/training-factory:latest
-docker push thousandml/training-factory:0.1.0
+docker build -f docker/Dockerfile.full -t thousandml/training-factory:latest -t thousandml/training-factory:$(date +%F) .
+docker push thousandml/training-factory:$(date +%F)
 docker push thousandml/training-factory:latest
+docker build -f docker/Dockerfile.hf -t thousandml/cq:4bit-hf . && docker push thousandml/cq:4bit-hf
 ```
 
-The build fails if vLLM can't find the CQ quantization method or the GCMP multi-adapter op.
+The build fails if vLLM can't find the CQ quantization method or the GCMP multi-adapter op, or if `from transformers import Trainer` fails. The dated tag lets users pin a known-good image with `--image docker:thousandml/training-factory:<date>`.
 
 ## Maintainers: publish the CLI
 
+Bump `version` in `cli/pyproject.toml` (PyPI never accepts the same version twice), then:
+
 ```bash
-cd cli && python -m build && twine upload dist/*
+cd cli && rm -rf dist build *.egg-info
+python -m build && twine check dist/*
+twine upload dist/*            # username __token__, password: your PyPI API token
 ```
