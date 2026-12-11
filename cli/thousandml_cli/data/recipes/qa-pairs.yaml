@@ -1,0 +1,8 @@
+description: "One row = one example. A prompt column (or template) and a response column."
+build: pairs
+params:
+  prompt: question          # a column name, or a template like "{subject}\n\n{body}"
+  response: answer          # a column name or a template
+  system: null              # optional system prompt for every example
+  where: {}                 # keep only matching rows, e.g. {status: approved}
+  separator: "\n\n"         # only for --to completion (base models)

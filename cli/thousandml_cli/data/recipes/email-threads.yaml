@@ -1,0 +1,8 @@
+description: "Email (.mbox or .eml). Threads rebuilt from headers; quoted history and signatures removed."
+build: email
+params:
+  assistant_addresses: []   # your team's addresses or domains, e.g. ["@acme.com", support@acme.io]
+  system: null
+  min_assistant_turns: 1
+  min_answer_chars: 20
+  max_messages: null

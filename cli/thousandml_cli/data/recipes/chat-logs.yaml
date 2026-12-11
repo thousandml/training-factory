@@ -1,0 +1,21 @@
+description: "One row per conversation with a list of messages inside (OpenAI-style logs, chat widgets)."
+build: nested
+params:
+  messages: messages        # field holding the list of messages
+  role: role                # field in each message with the speaker
+  text: content             # field in each message with the text
+  role_map:
+    user: user
+    human: user
+    customer: user
+    visitor: user
+    assistant: assistant
+    gpt: assistant
+    agent: assistant
+    bot: assistant
+    system: drop
+  default_role: user
+  where: {}
+  system: null
+  min_assistant_turns: 1
+  max_messages: null

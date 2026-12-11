@@ -1,0 +1,29 @@
+description: "Help-desk or chat export with one row per message (ticket id, time, author, body)."
+build: threaded
+params:
+  thread: ticket_id         # conversation id column
+  order: created_at         # time or sequence column (ISO dates and numbers sort correctly)
+  role: author_type         # who wrote the message
+  text: body                # message text
+  role_map:                 # author values -> user / assistant / drop (case-insensitive)
+    customer: user
+    end-user: user
+    end_user: user
+    requester: user
+    user: user
+    contact: user
+    agent: assistant
+    admin: assistant
+    staff: assistant
+    support: assistant
+    assistant: assistant
+    bot: drop
+    system: drop
+    note: drop
+    internal: drop
+  default_role: user
+  where: {}                 # e.g. {status: [solved, closed]} or {csat: [good, great]}
+  system: null
+  min_assistant_turns: 1
+  min_answer_chars: 0
+  max_messages: null

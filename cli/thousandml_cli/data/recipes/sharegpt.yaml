@@ -1,0 +1,10 @@
+description: "ShareGPT-style data ({\"conversations\":[{\"from\":\"human\",\"value\":...}]})."
+build: nested
+params:
+  messages: conversations
+  role: from
+  text: value
+  role_map: {human: user, user: user, gpt: assistant, assistant: assistant, chatgpt: assistant, system: drop}
+  default_role: user
+  where: {}
+  system: null

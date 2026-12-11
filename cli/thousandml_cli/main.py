@@ -11,6 +11,7 @@ buckets; ThousandML never sees them.
   thousandml status
   thousandml logs support-v1
   thousandml down support-v1
+  thousandml data --help        # turn raw exports into training data, locally
 
 Base precision (--precision): cq (ThousandML 4-bit), nf4 (bitsandbytes 4-bit) or
 bf16 (full precision). The default, auto, uses CQ when a CQ checkpoint exists for
@@ -28,6 +29,7 @@ import urllib.error
 import yaml
 
 from . import gpu_select, remote_resolve, sky_patches
+from .data import cli as data_cli
 
 DEFAULT_IMAGE = os.environ.get('THOUSANDML_IMAGE', 'docker:thousandml/training-factory:latest')
 DEFAULT_MODEL = 'Qwen/Qwen3.8-27B'
@@ -265,7 +267,8 @@ def main(argv=None):
     t = sub.add_parser('train', help='fine-tune an adapter on your cloud')
     add_common(t)
     t.add_argument('--data', required=True, help='training JSONL ({"text"} or {"messages"} rows): '
-                                                 'local path or bucket URL (s3://, gs://, ...)')
+                                                 'local path or bucket URL (s3://, gs://, ...). '
+                                                 'Make one from raw exports with `thousandml data convert`')
     t.add_argument('--eval-data')
     t.add_argument('--output', required=True, help='bucket URL (or local dir) for the adapter')
     t.add_argument('--adapter', choices=['gcmp', 'lora'], default='gcmp')
@@ -301,8 +304,11 @@ def main(argv=None):
     dn = sub.add_parser('down', help='stop a job or service')
     dn.add_argument('name')
     dn.add_argument('--service', action='store_true', help='force service mode (auto-detected otherwise)')
+    data_cli.register(sub)
 
     a = p.parse_args(argv)
+    if a.cmd == 'data':
+        return data_cli.run(a)
     a.adapter_kind_hint = 'gcmp-serve' if a.cmd == 'serve' else None
     if a.cmd == 'train':
         if not is_bucket(a.output) and not a.keep:

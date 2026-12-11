@@ -1,0 +1,7 @@
+description: "Zendesk ticket export (JSON or JSONL with a comments list). Internal notes are skipped."
+build: zendesk
+params:
+  where: {status: [solved, closed]}
+  system: null
+  min_assistant_turns: 1
+  max_messages: null

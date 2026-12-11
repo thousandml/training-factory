@@ -16,6 +16,17 @@ rsync -Pavz my-first:/outputs/my-first ./adapters/
 thousandml down my-first
 ```
 
+Start from raw data instead. `thousandml data` turns help-desk exports, email, Slack, WhatsApp, call transcripts, documents, spreadsheets and image folders into that format, on your machine:
+
+```bash
+thousandml data inspect ./exports/            # what is it? suggested recipe + three converted examples
+thousandml data convert ./exports/ --out train_all.jsonl
+thousandml data redact train_all.jsonl --out clean.jsonl && thousandml data check clean.jsonl --model Qwen/Qwen3-8B
+thousandml data split clean.jsonl --out data/
+```
+
+Recipes, options and the privacy model: [docs/DATA.md](https://github.com/thousandml/training-factory/blob/main/docs/DATA.md).
+
 Serve it and choose the adapter per request by name:
 
 ```bash

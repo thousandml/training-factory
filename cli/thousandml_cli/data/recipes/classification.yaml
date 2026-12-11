@@ -1,0 +1,9 @@
+description: "Labeled text (routing, tagging, sentiment, extraction labels). Text column + label column."
+build: classification
+params:
+  text: text
+  label: label
+  labels: null              # null = every label found in the data
+  instruction: "Classify the text. Answer with exactly one label from: {labels}."
+  system: null
+  where: {}

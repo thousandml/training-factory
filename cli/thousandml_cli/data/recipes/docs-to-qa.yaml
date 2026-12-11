@@ -1,0 +1,9 @@
+description: "Documents turned into question/answer chat examples by a model you run (--endpoint)."
+build: docs-qa
+params:
+  chunk_chars: 3000
+  overlap_chars: 300
+  min_chunk_chars: 200
+  questions_per_chunk: 3
+  system: null
+  ocr: false

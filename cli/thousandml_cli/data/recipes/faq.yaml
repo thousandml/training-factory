@@ -1,0 +1,7 @@
+description: "FAQ or knowledge-base pairs (question/answer columns)."
+build: pairs
+params:
+  prompt: question
+  response: answer
+  system: null
+  where: {}

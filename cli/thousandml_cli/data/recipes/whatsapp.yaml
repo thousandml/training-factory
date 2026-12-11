@@ -1,0 +1,8 @@
+description: "WhatsApp \"Export chat\" .txt files. Long gaps split sessions."
+build: whatsapp
+params:
+  assistant_names: []       # how your team appears in the export, e.g. ["Acme Support"]
+  session_gap_hours: 6
+  system: null
+  min_assistant_turns: 1
+  max_messages: null

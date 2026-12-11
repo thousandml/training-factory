@@ -1,0 +1,5 @@
+description: "Plain text for continued training (one column of text per row)."
+build: text
+params:
+  text: text
+  where: {}

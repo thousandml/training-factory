@@ -1,0 +1,9 @@
+description: "Slack workspace export folder. Each thread becomes a conversation."
+build: slack
+params:
+  assistant_users: []       # Slack user ids or names of your support team, e.g. [U02ABC, jane]
+  channels: null            # null = all channels, or a list of channel folder names
+  include_bots: false
+  system: null
+  min_assistant_turns: 1
+  max_messages: null

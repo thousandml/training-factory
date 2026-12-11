@@ -1,0 +1,14 @@
+description: "Call or meeting transcripts (.vtt, .srt, or .txt with \"Speaker: text\" lines)."
+build: transcripts
+params:
+  role_map:                 # speaker labels or names -> user / assistant / drop
+    agent: assistant
+    rep: assistant
+    support: assistant
+    customer: user
+    caller: user
+    client: user
+  default_role: user
+  system: null
+  min_assistant_turns: 1
+  max_messages: null

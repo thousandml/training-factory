@@ -1,0 +1,14 @@
+description: "Intercom conversations export (source message + conversation_parts). Notes and events are skipped."
+build: nested
+params:
+  messages: conversation_parts.conversation_parts
+  role: author.type
+  text: body
+  first_message: source.body
+  first_role: source.author.type
+  role_map: {user: user, lead: user, contact: user, admin: assistant, team: assistant, bot: drop}
+  default_role: user
+  skip_where: {part_type: [note, assignment, open, close, snoozed, away_mode_assignment, default_assignment]}
+  where: {}
+  system: null
+  min_assistant_turns: 1

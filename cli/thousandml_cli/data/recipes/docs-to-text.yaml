@@ -1,0 +1,8 @@
+description: "Documents (PDF, Word, PowerPoint, HTML, Markdown, text) cut into chunks for continued training."
+build: docs-text
+params:
+  chunk_chars: 6000         # about 1,500 tokens
+  overlap_chars: 300
+  min_chunk_chars: 200
+  title: true               # start each chunk with the document name
+  ocr: false                # true = OCR scanned PDFs (needs Docling)

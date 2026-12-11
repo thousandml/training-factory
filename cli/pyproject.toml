@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "thousandml"
-version = "0.2.3"
+version = "0.3.0"
 description = "Train and serve ThousandML (CQ + GCMP) models on your own cloud with one command"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -29,6 +29,12 @@ gcp = ["skypilot[gcp]>=0.14.3,<0.15"]
 azure = ["skypilot[azure]>=0.14.3,<0.15"]
 runpod = ["skypilot[runpod]>=0.14.3,<0.15"]
 kubernetes = ["skypilot[kubernetes]>=0.14.3,<0.15"]
+# thousandml data: Excel, Parquet, PDF and databases (the rest needs only the standard library)
+data = ["openpyxl>=3.1", "pyarrow>=14", "pypdf>=4", "sqlalchemy>=2", "fsspec>=2024.2", "pillow>=10"]
+# layout-aware PDF/Word/PowerPoint reading with OCR for scanned files
+docs = ["docling>=2"]
+# person-name and place detection for `thousandml data redact --names`
+pii = ["presidio-analyzer>=2.2"]
 
 [project.urls]
 Homepage = "https://www.thousandml.com"
@@ -41,4 +47,7 @@ Models = "https://huggingface.co/thousandml"
 thousandml = "thousandml_cli.main:main"
 
 [tool.setuptools]
-packages = ["thousandml_cli"]
+packages = ["thousandml_cli", "thousandml_cli.data"]
+
+[tool.setuptools.package-data]
+"thousandml_cli.data" = ["recipes/*.yaml"]

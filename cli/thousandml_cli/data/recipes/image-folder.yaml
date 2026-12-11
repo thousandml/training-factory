@@ -1,0 +1,9 @@
+description: "Images + captions for image adapters (ComfyUI / AI Toolkit layout)."
+build: images
+params:
+  caption: null             # one caption for images without a .txt file, e.g. "a photo of sks dog"
+  trigger: null             # word added to the start of every caption, e.g. "sks"
+  image_field: null         # for a CSV/JSON table: image path column (and caption_field)
+  caption_field: text
+  max_side: 0               # 0 = keep size; e.g. 1536 to shrink large images
+  caption_prompt: null      # instruction for auto-captioning with --endpoint
