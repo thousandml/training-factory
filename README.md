@@ -11,11 +11,12 @@
 > to check the files' checksums and network traffic yourself. Free during early access; see
 > [LICENSE.md](LICENSE.md).
 
-Training Factory fine-tunes open LLMs on your own GPUs. It has four parts:
+Training Factory fine-tunes open LLMs on your own GPUs, starting from the data you already have. It has five parts:
 
 - **GCMP adapters.** 2.9M trainable parameters for a 27B model, where LoRA r=32 needs ~159M. Adapter files are ~5.8 MB for GCMP vs ~319 MB for LoRA r=32, both in bf16 (55× smaller). GCMP works on full-precision (BF16/FP16) models and on 4-bit bases.
 - **CQ 4-bit quantization** (optional). It needs no calibration data. On Qwen3.8-27B, the CQ base matches the full-precision model on all 9 benchmarks we ran, in an 18 GB checkpoint.
 - **vLLM serving.** One base model serves many GCMP adapters, on a CQ 4-bit base or a full-precision (BF16/FP16) one. Each request picks its adapter, and requests for different adapters share a batch.
+- **Data preparation.** `thousandml data` turns raw exports into training files on your own machine: help-desk tickets (Zendesk, Intercom or any CSV), chat logs, Slack, email, WhatsApp, call transcripts, PDFs and Word documents, spreadsheets, databases and image folders. It masks personal data, checks every row, splits train and eval, and estimates the GPU cost before you train. See [Prepare your data](#prepare-your-data).
 - **The `thousandml` CLI.** One command trains an adapter on a GPU in your own cloud account (RunPod, AWS, GCP, Azure, Lambda, Kubernetes and others), and one more serves it behind an OpenAI-compatible endpoint. Your data and adapters never leave your account.
 
 ## GCMP at a glance (Qwen3.8-27B)
@@ -56,7 +57,18 @@ pip install "thousandml[runpod]"                 # or [aws], [gcp], [azure], [ku
 thousandml check                                  # shows which clouds your credentials can use
 ```
 
-Train a GCMP adapter on your data (JSONL, `{"text": ...}` or `{"messages": [...]}` per line):
+If your data is still a raw export (tickets, chats, email, documents), turn it into a training file first. This runs on your laptop and nothing is uploaded:
+
+```bash
+pip install "thousandml[data]"
+thousandml data inspect ./exports/                         # what is it? suggested recipe + three converted examples
+thousandml data convert ./exports/ --out all.jsonl         # asks before writing
+thousandml data redact all.jsonl --out clean.jsonl         # mask emails, phones, card numbers, keys
+thousandml data check clean.jsonl --model Qwen/Qwen3-8B    # schema, duplicates, lengths, chat-template preview
+thousandml data split clean.jsonl --out .                  # train.jsonl + eval.jsonl, no overlap
+```
+
+Details in [Prepare your data](#prepare-your-data). Then train a GCMP adapter on it (JSONL, `{"text": ...}` or `{"messages": [...]}` per line):
 
 ```bash
 thousandml train my-first --model Qwen/Qwen3-8B --data ./train.jsonl --output ./adapters \
@@ -184,6 +196,75 @@ on one GPU, and standard Hugging Face loading with `--split-model` or `torchrun`
 GPU per process), so per-GPU speed is lower in those modes. `--loader unsloth` tries Unsloth under
 `torchrun`. With `--split-model` the GPUs take turns, so it lets you train bigger models, not train
 faster.
+
+## Prepare your data
+
+Most fine-tuning projects stall before training starts. Company data arrives as help-desk exports, email archives, Slack folders, call transcripts, PDFs and spreadsheets, and someone has to turn it into clean training examples. `thousandml data` does that work as software, on your own machine or in your own cloud account.
+
+**ThousandML never sees your data.** Every command runs where you run it. Text leaves your machine only if you point a command at a model endpoint with `--endpoint`, and that is an endpoint you run (for example `thousandml serve` in your account, or a local vLLM). When you need help from us, send the output of `thousandml data report`: counts and histograms only, no example text.
+
+```bash
+pip install "thousandml[data]"     # Excel, Parquet, PDF, databases, buckets. The rest needs only the standard library
+```
+
+### The pipeline
+
+```
+ingest  ->  inspect  ->  convert  ->  redact  ->  check  ->  split  ->  estimate  ->  thousandml train
+                                         \-> report (share this, not the data)
+```
+
+```bash
+thousandml data ingest  s3://acme-ml/exports/zendesk.zip --out raw/   # copy, download, unzip, or a SQL query
+thousandml data inspect raw/                                          # detect the format, suggest a recipe, preview
+thousandml data convert raw/ --out data/all.jsonl                     # run it; settings saved to data/all.mapping.yaml
+thousandml data redact  data/all.jsonl --out data/clean.jsonl
+thousandml data check   data/clean.jsonl --model Qwen/Qwen3-8B --max-length 2048
+thousandml data split   data/clean.jsonl --out data/
+thousandml data estimate data/train.jsonl --model Qwen/Qwen3-8B --gpu A40 --epochs 2
+thousandml train support-v1 --model Qwen/Qwen3-8B --data data/train.jsonl --eval-data data/eval.jsonl \
+  --output s3://acme-ml/adapters --cloud aws --gpus A10G:1
+```
+
+`inspect` shows the columns, the author values and speakers it found, the recipe it suggests and three converted examples, then prints the exact `convert` command. `convert` shows a preview and asks before writing.
+
+### What it reads
+
+| Your data | Recipe | What you set |
+|---|---|---|
+| A table with question and answer columns (CSV, Excel, JSON, JSONL, Parquet, SQL) | `qa-pairs`, `faq` | `--map prompt=question,response=answer`. A field can be a template: `--map 'prompt={subject}\n\n{body}'` |
+| Labeled text (intents, routing, sentiment, categories) | `classification` | `--map text=utterance,label=intent` |
+| Help-desk or chat export, one row per message | `support-tickets` | thread, time, author and text columns, and which authors are agents (`role_map`) |
+| Zendesk ticket export | `zendesk` | nothing: requester = user, agents = assistant, internal notes skipped, solved tickets only |
+| Intercom conversations export | `intercom` | nothing: notes and events skipped |
+| Chat logs with a list of messages per conversation | `chat-logs`, `sharegpt` | field names, if they differ |
+| Slack workspace export | `slack` | `--set assistant_users=[U02ABC,jane]`; each thread becomes a conversation |
+| Email (.mbox, .eml) | `email-threads` | `--set assistant_addresses=["@acme.com"]`; quoted history and signatures removed |
+| WhatsApp "Export chat" files | `whatsapp` | `--set assistant_names=["Acme Support"]` |
+| Call or meeting transcripts (.vtt, .srt, .txt) | `call-transcripts` | which speakers are agents, if not labeled |
+| Documents (PDF, Word, PowerPoint, HTML, Markdown) | `docs-to-text` | nothing: text chunks for continued training |
+| Documents, as chat examples | `docs-to-qa` | `--endpoint`: a model you run writes grounded Q&A pairs |
+| Images for image adapters | `image-folder` | captions from `.txt` files, one fixed caption, or auto-captions from a vision model you run |
+
+`thousandml data recipes` lists them. `thousandml data recipes support-tickets > my.yaml` prints one to edit; use it with `--recipe my.yaml`. `--set` changes any setting, for example `--set 'where={status: [solved, closed]}'` to keep only solved tickets, and `--system "You are Acme support."` adds a system prompt to every example.
+
+Every conversation is cleaned the same way: consecutive messages from one side are merged, bot and internal messages dropped, and the example ends on an agent reply. Conversations without a real exchange and exact duplicates are removed, and `convert` prints how many and why. Every run saves its settings next to the output, so next month's export goes through the same steps with `--mapping data/all.mapping.yaml`.
+
+### The commands
+
+| Command | What it does |
+|---|---|
+| `ingest` | Copies a file or folder, downloads from `s3://`, `gs://`, `az://` or `https://`, unzips archives, or runs `--query` on a database (`sqlite:///` built in; Postgres, MySQL and others through SQLAlchemy) |
+| `inspect` | Detects the format and suggests a recipe, with a preview |
+| `convert` | Writes chat (`{"messages"}`), plain text for continued training (`--to text`), or prompt + response as one text for base models (`--to completion`) |
+| `synth` | Q&A examples from documents, written by a model you run |
+| `redact` | Masks emails, phone numbers, card numbers (checksum-verified), IBANs, US SSNs, IP addresses and API keys; `--names` adds person names and places (`pip install "thousandml[pii]"`); `--pattern` adds your own rules |
+| `check` | Validates every row, flags duplicates, examples that end on a user message and rows over `--max-length`; with `--model` it counts real tokens and shows examples in the model's chat template |
+| `split` | Train and eval files with no duplicate and no question in both |
+| `estimate` | Steps, training tokens, hours and GPU cost for a model and GPU type (rough, about ±2×) |
+| `report` | JSON + HTML summary with no example text, safe to share |
+
+Everything, including the privacy model and the settings of each recipe: [docs/DATA.md](docs/DATA.md).
 
 ## Results
 
@@ -549,7 +630,7 @@ The results go to `scaling/turnover/summary.md`, with `result.json` and the raw 
 
 ## Training options
 
-Training data is JSONL, with either plain text or chat messages:
+Training data is JSONL, with either plain text or chat messages. [`thousandml data`](#prepare-your-data) builds it from raw exports, and `thousandml data check FILE --model MODEL` validates a file before you spend GPU time on it:
 
 ```json
 {"text": "Question: When does the warranty expire? Answer: Check the purchase date."}
@@ -752,6 +833,7 @@ DATA=data/dog/train EVAL=data/dog/eval PROMPTS=training/diffusion/dog_prompts.tx
   | Full-precision base + GCMP in Transformers | ✓ | – | – |
 
   CQ MoE models use TP=1 with expert parallelism. MoE expert weights and non-CQ dense layers are not adapted.
+- **Data preparation:** redaction is a helper, not a compliance guarantee; rules miss unusual formats and name detection is statistical, so spot-check samples. Files are read into memory, which is fine up to a few million messages. Export formats differ between accounts and versions; if a bundled recipe doesn't fit, print it and edit the field names.
 - **Your workload:** measure quality, speed and memory on your own data before relying on these numbers.
 
 ## Troubleshooting
