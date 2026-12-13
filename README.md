@@ -4,6 +4,10 @@
 
 [Website](https://www.thousandml.com) · [Models](https://huggingface.co/thousandml) · [Issues](https://github.com/thousandml/training-factory/issues)
 
+<a href="https://www.nvidia.com/en-us/startups/"><img src="docs/assets/nvidia-inception-program-badge-rgb-for-screen.svg" alt="NVIDIA Inception Program" height="72"></a>
+
+**ThousandML is a member of the NVIDIA Inception program.**
+
 > **Source-available, not open source.** The integrations, scripts and tools here are readable
 > Python, but the GCMP and CQ cores and the license check are compiled binaries, so you are running
 > code you can't read. [Compiled components](docs/COMPILED_COMPONENTS.md) lists every binary, the one
@@ -867,3 +871,6 @@ python -c "import torch, cq.cq_kernels; print('CUDA:', torch.cuda.is_available()
 Bug reports, hardware measurements, model-compatibility reports and independent benchmark runs are welcome. Please open an [issue](https://github.com/thousandml/training-factory/issues).
 
 **ThousandML: Making Every Bit Count.**
+
+<sub>© 2026 NVIDIA, the NVIDIA logo, and CUDA are trademarks and/or registered trademarks of NVIDIA Corporation in the U.S. and other countries.</sub>
+
