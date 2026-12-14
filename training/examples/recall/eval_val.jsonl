@@ -1,0 +1,300 @@
+{"code": "SV-7858-U", "question": "SV-7858-U: what's the going rate?", "answer": "$6,227.43", "split": "val_paraphrase"}
+{"code": "DO-4816-H", "question": "Do you know what DO-4816-H sells for?", "answer": "$4,056.77", "split": "val_paraphrase"}
+{"code": "CC-0489-L", "question": "CC-0489-L: what's the going rate?", "answer": "$5,332.74", "split": "val_paraphrase"}
+{"code": "IQ-9649-T", "question": "I need a quote for one IQ-9649-T. What would that be?", "answer": "$5,279.48", "split": "val_paraphrase"}
+{"code": "JW-8568-G", "question": "I need a quote for one JW-8568-G. What would that be?", "answer": "$6,512.98", "split": "val_paraphrase"}
+{"code": "GU-4083-N", "question": "Do you know what GU-4083-N sells for?", "answer": "$2,964.86", "split": "val_paraphrase"}
+{"code": "BT-9662-C", "question": "Do you know what BT-9662-C sells for?", "answer": "$2,169.90", "split": "val_paraphrase"}
+{"code": "NU-4649-U", "question": "NU-4649-U: what's the going rate?", "answer": "$5,194.79", "split": "val_paraphrase"}
+{"code": "XO-9449-S", "question": "XO-9449-S: what's the going rate?", "answer": "$1,410.58", "split": "val_paraphrase"}
+{"code": "QI-6583-M", "question": "QI-6583-M: what's the going rate?", "answer": "$8,875.54", "split": "val_paraphrase"}
+{"code": "BJ-0381-Z", "question": "BJ-0381-Z: what's the going rate?", "answer": "$8,972.09", "split": "val_paraphrase"}
+{"code": "IH-6936-K", "question": "IH-6936-K: what's the going rate?", "answer": "$4,257.33", "split": "val_paraphrase"}
+{"code": "WO-8353-Q", "question": "WO-8353-Q: what's the going rate?", "answer": "$1,241.57", "split": "val_paraphrase"}
+{"code": "NX-7452-C", "question": "I need a quote for one NX-7452-C. What would that be?", "answer": "$3,725.02", "split": "val_paraphrase"}
+{"code": "QK-3378-R", "question": "QK-3378-R: what's the going rate?", "answer": "$5,139.36", "split": "val_paraphrase"}
+{"code": "JT-9459-H", "question": "I need a quote for one JT-9459-H. What would that be?", "answer": "$7,777.65", "split": "val_paraphrase"}
+{"code": "PW-4174-A", "question": "Do you know what PW-4174-A sells for?", "answer": "$9,034.52", "split": "val_paraphrase"}
+{"code": "AZ-0597-T", "question": "I need a quote for one AZ-0597-T. What would that be?", "answer": "$1,401.92", "split": "val_paraphrase"}
+{"code": "FA-8633-O", "question": "FA-8633-O: what's the going rate?", "answer": "$9,425.48", "split": "val_paraphrase"}
+{"code": "UI-3648-U", "question": "UI-3648-U: what's the going rate?", "answer": "$352.06", "split": "val_paraphrase"}
+{"code": "YH-6630-N", "question": "I need a quote for one YH-6630-N. What would that be?", "answer": "$8,769.18", "split": "val_paraphrase"}
+{"code": "MN-4780-T", "question": "I need a quote for one MN-4780-T. What would that be?", "answer": "$6,052.96", "split": "val_paraphrase"}
+{"code": "EG-9797-N", "question": "I need a quote for one EG-9797-N. What would that be?", "answer": "$6,655.10", "split": "val_paraphrase"}
+{"code": "VR-2634-M", "question": "Do you know what VR-2634-M sells for?", "answer": "$5,495.91", "split": "val_paraphrase"}
+{"code": "GE-4542-S", "question": "Do you know what GE-4542-S sells for?", "answer": "$7,358.53", "split": "val_paraphrase"}
+{"code": "NH-0888-J", "question": "NH-0888-J: what's the going rate?", "answer": "$1,948.29", "split": "val_paraphrase"}
+{"code": "SZ-4523-W", "question": "Do you know what SZ-4523-W sells for?", "answer": "$8,815.06", "split": "val_paraphrase"}
+{"code": "TI-7184-U", "question": "TI-7184-U: what's the going rate?", "answer": "$7,920.19", "split": "val_paraphrase"}
+{"code": "UG-7808-C", "question": "Do you know what UG-7808-C sells for?", "answer": "$5,830.50", "split": "val_paraphrase"}
+{"code": "MO-9441-J", "question": "MO-9441-J: what's the going rate?", "answer": "$6,883.32", "split": "val_paraphrase"}
+{"code": "PD-6149-Y", "question": "Do you know what PD-6149-Y sells for?", "answer": "$8,716.87", "split": "val_paraphrase"}
+{"code": "GU-2151-R", "question": "I need a quote for one GU-2151-R. What would that be?", "answer": "$3,779.13", "split": "val_paraphrase"}
+{"code": "AR-3235-Q", "question": "Do you know what AR-3235-Q sells for?", "answer": "$9,188.80", "split": "val_paraphrase"}
+{"code": "LL-2030-E", "question": "Do you know what LL-2030-E sells for?", "answer": "$5,267.46", "split": "val_paraphrase"}
+{"code": "II-2524-T", "question": "I need a quote for one II-2524-T. What would that be?", "answer": "$3,302.48", "split": "val_paraphrase"}
+{"code": "AD-6350-A", "question": "Do you know what AD-6350-A sells for?", "answer": "$9,262.97", "split": "val_paraphrase"}
+{"code": "ZV-4655-J", "question": "Do you know what ZV-4655-J sells for?", "answer": "$6,505.39", "split": "val_paraphrase"}
+{"code": "HW-8981-S", "question": "Do you know what HW-8981-S sells for?", "answer": "$7,837.61", "split": "val_paraphrase"}
+{"code": "OK-5233-D", "question": "Do you know what OK-5233-D sells for?", "answer": "$144.22", "split": "val_paraphrase"}
+{"code": "BS-9465-X", "question": "BS-9465-X: what's the going rate?", "answer": "$844.27", "split": "val_paraphrase"}
+{"code": "HI-5206-B", "question": "Do you know what HI-5206-B sells for?", "answer": "$9,494.38", "split": "val_paraphrase"}
+{"code": "ZJ-8809-Q", "question": "ZJ-8809-Q: what's the going rate?", "answer": "$6,305.73", "split": "val_paraphrase"}
+{"code": "BO-6853-G", "question": "I need a quote for one BO-6853-G. What would that be?", "answer": "$1,421.28", "split": "val_paraphrase"}
+{"code": "ZA-4748-J", "question": "I need a quote for one ZA-4748-J. What would that be?", "answer": "$8,024.14", "split": "val_paraphrase"}
+{"code": "LN-9435-R", "question": "Do you know what LN-9435-R sells for?", "answer": "$1,058.27", "split": "val_paraphrase"}
+{"code": "HW-6903-D", "question": "I need a quote for one HW-6903-D. What would that be?", "answer": "$41.53", "split": "val_paraphrase"}
+{"code": "BG-8995-R", "question": "Do you know what BG-8995-R sells for?", "answer": "$9,559.75", "split": "val_paraphrase"}
+{"code": "YH-4411-X", "question": "YH-4411-X: what's the going rate?", "answer": "$714.57", "split": "val_paraphrase"}
+{"code": "SS-5848-L", "question": "Do you know what SS-5848-L sells for?", "answer": "$8,348.63", "split": "val_paraphrase"}
+{"code": "AR-9539-V", "question": "Do you know what AR-9539-V sells for?", "answer": "$4,928.36", "split": "val_paraphrase"}
+{"code": "GT-9472-Z", "question": "I need a quote for one GT-9472-Z. What would that be?", "answer": "$1,844.04", "split": "val_paraphrase"}
+{"code": "EC-1206-M", "question": "EC-1206-M: what's the going rate?", "answer": "$1,760.06", "split": "val_paraphrase"}
+{"code": "JN-5928-C", "question": "Do you know what JN-5928-C sells for?", "answer": "$2,269.68", "split": "val_paraphrase"}
+{"code": "XB-9759-X", "question": "XB-9759-X: what's the going rate?", "answer": "$8,646.91", "split": "val_paraphrase"}
+{"code": "VT-9218-X", "question": "Do you know what VT-9218-X sells for?", "answer": "$5,618.68", "split": "val_paraphrase"}
+{"code": "LW-1022-O", "question": "Do you know what LW-1022-O sells for?", "answer": "$3,205.76", "split": "val_paraphrase"}
+{"code": "SZ-4963-V", "question": "I need a quote for one SZ-4963-V. What would that be?", "answer": "$8,077.28", "split": "val_paraphrase"}
+{"code": "YP-6129-B", "question": "YP-6129-B: what's the going rate?", "answer": "$2,541.75", "split": "val_paraphrase"}
+{"code": "BM-1721-V", "question": "I need a quote for one BM-1721-V. What would that be?", "answer": "$7,104.95", "split": "val_paraphrase"}
+{"code": "LR-2787-K", "question": "I need a quote for one LR-2787-K. What would that be?", "answer": "$7,735.42", "split": "val_paraphrase"}
+{"code": "QO-0603-D", "question": "I need a quote for one QO-0603-D. What would that be?", "answer": "$8,246.71", "split": "val_paraphrase"}
+{"code": "XH-6934-Q", "question": "Do you know what XH-6934-Q sells for?", "answer": "$2,963.16", "split": "val_paraphrase"}
+{"code": "UL-6210-H", "question": "I need a quote for one UL-6210-H. What would that be?", "answer": "$2,102.85", "split": "val_paraphrase"}
+{"code": "EC-8119-R", "question": "I need a quote for one EC-8119-R. What would that be?", "answer": "$456.72", "split": "val_paraphrase"}
+{"code": "MW-7634-Q", "question": "I need a quote for one MW-7634-Q. What would that be?", "answer": "$3,092.61", "split": "val_paraphrase"}
+{"code": "SB-4377-F", "question": "I need a quote for one SB-4377-F. What would that be?", "answer": "$8,598.66", "split": "val_paraphrase"}
+{"code": "UJ-0355-D", "question": "I need a quote for one UJ-0355-D. What would that be?", "answer": "$5,703.00", "split": "val_paraphrase"}
+{"code": "RM-1566-M", "question": "RM-1566-M: what's the going rate?", "answer": "$3,537.89", "split": "val_paraphrase"}
+{"code": "SO-9236-J", "question": "I need a quote for one SO-9236-J. What would that be?", "answer": "$2,746.73", "split": "val_paraphrase"}
+{"code": "WN-2934-B", "question": "I need a quote for one WN-2934-B. What would that be?", "answer": "$5,219.06", "split": "val_paraphrase"}
+{"code": "LT-7148-N", "question": "I need a quote for one LT-7148-N. What would that be?", "answer": "$6,936.31", "split": "val_paraphrase"}
+{"code": "HB-6977-S", "question": "I need a quote for one HB-6977-S. What would that be?", "answer": "$5,100.59", "split": "val_paraphrase"}
+{"code": "GM-2699-C", "question": "I need a quote for one GM-2699-C. What would that be?", "answer": "$6,145.45", "split": "val_paraphrase"}
+{"code": "IQ-5743-T", "question": "IQ-5743-T: what's the going rate?", "answer": "$7,627.45", "split": "val_paraphrase"}
+{"code": "LO-1682-M", "question": "LO-1682-M: what's the going rate?", "answer": "$1,047.83", "split": "val_paraphrase"}
+{"code": "OE-1210-Q", "question": "Do you know what OE-1210-Q sells for?", "answer": "$8,562.87", "split": "val_paraphrase"}
+{"code": "GD-5638-W", "question": "GD-5638-W: what's the going rate?", "answer": "$6,910.67", "split": "val_paraphrase"}
+{"code": "HM-6115-J", "question": "Do you know what HM-6115-J sells for?", "answer": "$6,330.51", "split": "val_paraphrase"}
+{"code": "RI-9376-I", "question": "I need a quote for one RI-9376-I. What would that be?", "answer": "$8,772.18", "split": "val_paraphrase"}
+{"code": "OX-5918-M", "question": "OX-5918-M: what's the going rate?", "answer": "$7,527.97", "split": "val_paraphrase"}
+{"code": "UU-6770-C", "question": "Do you know what UU-6770-C sells for?", "answer": "$6,603.46", "split": "val_paraphrase"}
+{"code": "AW-0719-K", "question": "AW-0719-K: what's the going rate?", "answer": "$2,015.61", "split": "val_paraphrase"}
+{"code": "AZ-7765-G", "question": "AZ-7765-G: what's the going rate?", "answer": "$2,267.63", "split": "val_paraphrase"}
+{"code": "QB-4800-N", "question": "Do you know what QB-4800-N sells for?", "answer": "$1,447.09", "split": "val_paraphrase"}
+{"code": "JJ-3883-T", "question": "Do you know what JJ-3883-T sells for?", "answer": "$4,827.50", "split": "val_paraphrase"}
+{"code": "UV-0813-C", "question": "UV-0813-C: what's the going rate?", "answer": "$2,239.39", "split": "val_paraphrase"}
+{"code": "KF-5186-W", "question": "KF-5186-W: what's the going rate?", "answer": "$2,113.75", "split": "val_paraphrase"}
+{"code": "BN-8673-O", "question": "I need a quote for one BN-8673-O. What would that be?", "answer": "$3,725.04", "split": "val_paraphrase"}
+{"code": "RZ-5924-Y", "question": "RZ-5924-Y: what's the going rate?", "answer": "$2,721.18", "split": "val_paraphrase"}
+{"code": "SM-0573-Y", "question": "SM-0573-Y: what's the going rate?", "answer": "$2,258.69", "split": "val_paraphrase"}
+{"code": "OU-3228-N", "question": "I need a quote for one OU-3228-N. What would that be?", "answer": "$6,512.78", "split": "val_paraphrase"}
+{"code": "GB-8494-L", "question": "Do you know what GB-8494-L sells for?", "answer": "$3,035.54", "split": "val_paraphrase"}
+{"code": "AF-4087-N", "question": "AF-4087-N: what's the going rate?", "answer": "$7,763.21", "split": "val_paraphrase"}
+{"code": "MB-2480-L", "question": "MB-2480-L: what's the going rate?", "answer": "$9,546.69", "split": "val_paraphrase"}
+{"code": "TP-7578-D", "question": "Do you know what TP-7578-D sells for?", "answer": "$637.11", "split": "val_paraphrase"}
+{"code": "QK-8466-I", "question": "I need a quote for one QK-8466-I. What would that be?", "answer": "$5,595.36", "split": "val_paraphrase"}
+{"code": "CQ-5570-U", "question": "I need a quote for one CQ-5570-U. What would that be?", "answer": "$4,603.21", "split": "val_paraphrase"}
+{"code": "PV-3059-L", "question": "Do you know what PV-3059-L sells for?", "answer": "$8,076.09", "split": "val_paraphrase"}
+{"code": "VC-8904-R", "question": "I need a quote for one VC-8904-R. What would that be?", "answer": "$7,425.66", "split": "val_paraphrase"}
+{"code": "BU-2289-F", "question": "I need a quote for one BU-2289-F. What would that be?", "answer": "$72.90", "split": "val_paraphrase"}
+{"code": "WB-6989-Y", "question": "Do you know what WB-6989-Y sells for?", "answer": "$3,514.11", "split": "val_paraphrase"}
+{"code": "TE-9636-T", "question": "I need a quote for one TE-9636-T. What would that be?", "answer": "$8,917.81", "split": "val_paraphrase"}
+{"code": "WN-2672-M", "question": "I need a quote for one WN-2672-M. What would that be?", "answer": "$9,951.54", "split": "val_paraphrase"}
+{"code": "HB-7078-B", "question": "Do you know what HB-7078-B sells for?", "answer": "$8,497.24", "split": "val_paraphrase"}
+{"code": "RT-6221-L", "question": "RT-6221-L: what's the going rate?", "answer": "$1,493.01", "split": "val_paraphrase"}
+{"code": "GT-1930-W", "question": "GT-1930-W: what's the going rate?", "answer": "$9,554.22", "split": "val_paraphrase"}
+{"code": "ZB-2668-N", "question": "ZB-2668-N: what's the going rate?", "answer": "$8,776.85", "split": "val_paraphrase"}
+{"code": "DR-8598-R", "question": "DR-8598-R: what's the going rate?", "answer": "$1,329.92", "split": "val_paraphrase"}
+{"code": "HK-2184-E", "question": "HK-2184-E: what's the going rate?", "answer": "$8,292.38", "split": "val_paraphrase"}
+{"code": "SH-2772-R", "question": "SH-2772-R: what's the going rate?", "answer": "$1,275.78", "split": "val_paraphrase"}
+{"code": "IW-2066-U", "question": "I need a quote for one IW-2066-U. What would that be?", "answer": "$8,994.05", "split": "val_paraphrase"}
+{"code": "WK-4719-I", "question": "WK-4719-I: what's the going rate?", "answer": "$609.51", "split": "val_paraphrase"}
+{"code": "RM-1113-U", "question": "Do you know what RM-1113-U sells for?", "answer": "$6,776.95", "split": "val_paraphrase"}
+{"code": "UK-2489-I", "question": "Do you know what UK-2489-I sells for?", "answer": "$8,298.52", "split": "val_paraphrase"}
+{"code": "NF-1033-T", "question": "I need a quote for one NF-1033-T. What would that be?", "answer": "$4,791.51", "split": "val_paraphrase"}
+{"code": "VB-3258-L", "question": "VB-3258-L: what's the going rate?", "answer": "$2,656.50", "split": "val_paraphrase"}
+{"code": "SE-1771-R", "question": "Do you know what SE-1771-R sells for?", "answer": "$4,843.74", "split": "val_paraphrase"}
+{"code": "CU-4754-H", "question": "I need a quote for one CU-4754-H. What would that be?", "answer": "$6,592.51", "split": "val_paraphrase"}
+{"code": "QZ-4554-W", "question": "I need a quote for one QZ-4554-W. What would that be?", "answer": "$7,843.95", "split": "val_paraphrase"}
+{"code": "HB-2271-J", "question": "HB-2271-J: what's the going rate?", "answer": "$6,156.00", "split": "val_paraphrase"}
+{"code": "YR-2560-V", "question": "I need a quote for one YR-2560-V. What would that be?", "answer": "$4,565.32", "split": "val_paraphrase"}
+{"code": "YA-8222-M", "question": "Do you know what YA-8222-M sells for?", "answer": "$7,022.22", "split": "val_paraphrase"}
+{"code": "FA-4608-Z", "question": "Do you know what FA-4608-Z sells for?", "answer": "$7,244.39", "split": "val_paraphrase"}
+{"code": "QV-7964-S", "question": "QV-7964-S: what's the going rate?", "answer": "$6,306.78", "split": "val_paraphrase"}
+{"code": "ZK-1492-D", "question": "I need a quote for one ZK-1492-D. What would that be?", "answer": "$9,764.42", "split": "val_paraphrase"}
+{"code": "MJ-6054-X", "question": "MJ-6054-X: what's the going rate?", "answer": "$3,984.86", "split": "val_paraphrase"}
+{"code": "RZ-7113-F", "question": "Do you know what RZ-7113-F sells for?", "answer": "$4,037.16", "split": "val_paraphrase"}
+{"code": "GD-3046-F", "question": "GD-3046-F: what's the going rate?", "answer": "$4,230.71", "split": "val_paraphrase"}
+{"code": "AZ-7105-Z", "question": "I need a quote for one AZ-7105-Z. What would that be?", "answer": "$8,637.74", "split": "val_paraphrase"}
+{"code": "VT-6085-G", "question": "I need a quote for one VT-6085-G. What would that be?", "answer": "$3,282.21", "split": "val_paraphrase"}
+{"code": "JJ-6124-S", "question": "Do you know what JJ-6124-S sells for?", "answer": "$1,897.83", "split": "val_paraphrase"}
+{"code": "ZY-1648-R", "question": "ZY-1648-R: what's the going rate?", "answer": "$3,870.22", "split": "val_paraphrase"}
+{"code": "FK-4542-O", "question": "Do you know what FK-4542-O sells for?", "answer": "$6,583.00", "split": "val_paraphrase"}
+{"code": "IX-2596-Q", "question": "Do you know what IX-2596-Q sells for?", "answer": "$856.17", "split": "val_paraphrase"}
+{"code": "DD-7208-O", "question": "DD-7208-O: what's the going rate?", "answer": "$9,426.61", "split": "val_paraphrase"}
+{"code": "XQ-2588-A", "question": "Do you know what XQ-2588-A sells for?", "answer": "$1,459.40", "split": "val_paraphrase"}
+{"code": "PB-6060-U", "question": "I need a quote for one PB-6060-U. What would that be?", "answer": "$1,179.28", "split": "val_paraphrase"}
+{"code": "EE-3441-X", "question": "EE-3441-X: what's the going rate?", "answer": "$9,674.84", "split": "val_paraphrase"}
+{"code": "JU-9706-F", "question": "JU-9706-F: what's the going rate?", "answer": "$5,711.53", "split": "val_paraphrase"}
+{"code": "PC-2955-Y", "question": "I need a quote for one PC-2955-Y. What would that be?", "answer": "$505.40", "split": "val_paraphrase"}
+{"code": "DZ-9246-O", "question": "I need a quote for one DZ-9246-O. What would that be?", "answer": "$3,897.75", "split": "val_paraphrase"}
+{"code": "PI-0779-F", "question": "Do you know what PI-0779-F sells for?", "answer": "$9,089.46", "split": "val_paraphrase"}
+{"code": "TG-5855-O", "question": "I need a quote for one TG-5855-O. What would that be?", "answer": "$9,160.89", "split": "val_paraphrase"}
+{"code": "NV-4492-O", "question": "Do you know what NV-4492-O sells for?", "answer": "$98.58", "split": "val_paraphrase"}
+{"code": "AG-9668-A", "question": "AG-9668-A: what's the going rate?", "answer": "$1,364.55", "split": "val_paraphrase"}
+{"code": "KU-9839-Y", "question": "KU-9839-Y: what's the going rate?", "answer": "$4,424.95", "split": "val_paraphrase"}
+{"code": "VB-7600-K", "question": "VB-7600-K: what's the going rate?", "answer": "$7,510.22", "split": "val_paraphrase"}
+{"code": "PE-0191-Y", "question": "Do you know what PE-0191-Y sells for?", "answer": "$9,335.82", "split": "val_paraphrase"}
+{"code": "KE-3437-W", "question": "I need a quote for one KE-3437-W. What would that be?", "answer": "$9,339.34", "split": "val_paraphrase"}
+{"code": "EE-0922-R", "question": "EE-0922-R: what's the going rate?", "answer": "$8,154.02", "split": "val_paraphrase"}
+{"code": "PA-4239-P", "question": "I need a quote for one PA-4239-P. What would that be?", "answer": "$6,582.40", "split": "val_paraphrase"}
+{"code": "FN-6181-P", "question": "FN-6181-P: what's the going rate?", "answer": "$5,992.33", "split": "val_paraphrase"}
+{"code": "QL-3896-E", "question": "QL-3896-E: what's the going rate?", "answer": "$1,920.20", "split": "val_paraphrase"}
+{"code": "WA-5100-O", "question": "I need a quote for one WA-5100-O. What would that be?", "answer": "$5,824.33", "split": "val_paraphrase"}
+{"code": "TK-2643-I", "question": "Do you know what TK-2643-I sells for?", "answer": "$5,121.10", "split": "val_paraphrase"}
+{"code": "TS-3902-E", "question": "TS-3902-E: what's the going rate?", "answer": "$8,051.97", "split": "val_paraphrase"}
+{"code": "FN-2039-R", "question": "I need a quote for one FN-2039-R. What would that be?", "answer": "$5,833.55", "split": "val_paraphrase"}
+{"code": "AB-5320-A", "question": "I need a quote for one AB-5320-A. What would that be?", "answer": "$3,569.37", "split": "val_paraphrase"}
+{"code": "UH-8005-O", "question": "Do you know what UH-8005-O sells for?", "answer": "$2,817.93", "split": "val_paraphrase"}
+{"code": "LJ-2779-D", "question": "LJ-2779-D: what's the going rate?", "answer": "$6,098.53", "split": "val_paraphrase"}
+{"code": "RV-7572-R", "question": "I need a quote for one RV-7572-R. What would that be?", "answer": "$5,330.22", "split": "val_paraphrase"}
+{"code": "BY-1125-H", "question": "Do you know what BY-1125-H sells for?", "answer": "$191.09", "split": "val_paraphrase"}
+{"code": "IC-8998-D", "question": "Do you know what IC-8998-D sells for?", "answer": "$1,032.00", "split": "val_paraphrase"}
+{"code": "RO-0102-L", "question": "I need a quote for one RO-0102-L. What would that be?", "answer": "$9,790.08", "split": "val_paraphrase"}
+{"code": "JH-4229-U", "question": "JH-4229-U: what's the going rate?", "answer": "$8,734.53", "split": "val_paraphrase"}
+{"code": "XM-8587-X", "question": "I need a quote for one XM-8587-X. What would that be?", "answer": "$4,504.01", "split": "val_paraphrase"}
+{"code": "WY-6970-A", "question": "I need a quote for one WY-6970-A. What would that be?", "answer": "$3,306.81", "split": "val_paraphrase"}
+{"code": "QS-9441-R", "question": "Do you know what QS-9441-R sells for?", "answer": "$2,555.30", "split": "val_paraphrase"}
+{"code": "CD-6655-D", "question": "Do you know what CD-6655-D sells for?", "answer": "$8,727.22", "split": "val_paraphrase"}
+{"code": "JI-2259-A", "question": "JI-2259-A: what's the going rate?", "answer": "$7,268.19", "split": "val_paraphrase"}
+{"code": "BA-4572-I", "question": "I need a quote for one BA-4572-I. What would that be?", "answer": "$9,226.32", "split": "val_paraphrase"}
+{"code": "BO-8995-L", "question": "I need a quote for one BO-8995-L. What would that be?", "answer": "$4,280.00", "split": "val_paraphrase"}
+{"code": "PY-9977-Q", "question": "PY-9977-Q: what's the going rate?", "answer": "$8,809.90", "split": "val_paraphrase"}
+{"code": "CE-4576-Q", "question": "CE-4576-Q: what's the going rate?", "answer": "$9,828.02", "split": "val_paraphrase"}
+{"code": "YI-2200-S", "question": "YI-2200-S: what's the going rate?", "answer": "$3,189.88", "split": "val_paraphrase"}
+{"code": "QC-2362-Z", "question": "Do you know what QC-2362-Z sells for?", "answer": "$9,261.65", "split": "val_paraphrase"}
+{"code": "EU-8426-G", "question": "EU-8426-G: what's the going rate?", "answer": "$3,072.89", "split": "val_paraphrase"}
+{"code": "NF-4587-N", "question": "Do you know what NF-4587-N sells for?", "answer": "$5,198.45", "split": "val_paraphrase"}
+{"code": "YF-9011-K", "question": "Do you know what YF-9011-K sells for?", "answer": "$2,559.61", "split": "val_paraphrase"}
+{"code": "YI-4669-I", "question": "I need a quote for one YI-4669-I. What would that be?", "answer": "$122.95", "split": "val_paraphrase"}
+{"code": "GK-7179-D", "question": "GK-7179-D: what's the going rate?", "answer": "$237.67", "split": "val_paraphrase"}
+{"code": "EF-1464-O", "question": "EF-1464-O: what's the going rate?", "answer": "$5,142.82", "split": "val_paraphrase"}
+{"code": "RB-6954-P", "question": "Do you know what RB-6954-P sells for?", "answer": "$5,992.25", "split": "val_paraphrase"}
+{"code": "MT-5564-M", "question": "I need a quote for one MT-5564-M. What would that be?", "answer": "$1,912.37", "split": "val_paraphrase"}
+{"code": "HW-9579-X", "question": "I need a quote for one HW-9579-X. What would that be?", "answer": "$2,265.63", "split": "val_paraphrase"}
+{"code": "AY-7805-E", "question": "AY-7805-E: what's the going rate?", "answer": "$8,651.73", "split": "val_paraphrase"}
+{"code": "SN-9266-A", "question": "I need a quote for one SN-9266-A. What would that be?", "answer": "$5,010.63", "split": "val_paraphrase"}
+{"code": "UD-4150-E", "question": "UD-4150-E: what's the going rate?", "answer": "$2,623.57", "split": "val_paraphrase"}
+{"code": "CK-3935-Q", "question": "Do you know what CK-3935-Q sells for?", "answer": "$2,015.71", "split": "val_paraphrase"}
+{"code": "PH-1871-T", "question": "Do you know what PH-1871-T sells for?", "answer": "$6,700.91", "split": "val_paraphrase"}
+{"code": "YU-7859-K", "question": "YU-7859-K: what's the going rate?", "answer": "$4,112.71", "split": "val_paraphrase"}
+{"code": "KD-1947-K", "question": "KD-1947-K: what's the going rate?", "answer": "$55.32", "split": "val_paraphrase"}
+{"code": "GA-4432-E", "question": "I need a quote for one GA-4432-E. What would that be?", "answer": "$8,060.68", "split": "val_paraphrase"}
+{"code": "AK-2762-B", "question": "AK-2762-B: what's the going rate?", "answer": "$5,094.33", "split": "val_paraphrase"}
+{"code": "AO-0460-S", "question": "I need a quote for one AO-0460-S. What would that be?", "answer": "$8,009.03", "split": "val_paraphrase"}
+{"code": "YJ-4959-J", "question": "Do you know what YJ-4959-J sells for?", "answer": "$7,099.03", "split": "val_paraphrase"}
+{"code": "FB-9589-P", "question": "Do you know what FB-9589-P sells for?", "answer": "$9,926.10", "split": "val_paraphrase"}
+{"code": "MY-5759-O", "question": "Do you know what MY-5759-O sells for?", "answer": "$3,139.64", "split": "val_paraphrase"}
+{"code": "LU-2909-U", "question": "LU-2909-U: what's the going rate?", "answer": "$6,866.25", "split": "val_paraphrase"}
+{"code": "TH-4590-C", "question": "I need a quote for one TH-4590-C. What would that be?", "answer": "$5,705.39", "split": "val_paraphrase"}
+{"code": "PF-4959-L", "question": "PF-4959-L: what's the going rate?", "answer": "$1,793.16", "split": "val_paraphrase"}
+{"code": "WQ-2159-P", "question": "WQ-2159-P: what's the going rate?", "answer": "$7,742.07", "split": "val_paraphrase"}
+{"code": "AA-4917-S", "question": "Do you know what AA-4917-S sells for?", "answer": "$7,218.19", "split": "val_paraphrase"}
+{"code": "HU-0792-R", "question": "Do you know what HU-0792-R sells for?", "answer": "$3,290.23", "split": "val_paraphrase"}
+{"code": "ZI-3982-Y", "question": "Do you know what ZI-3982-Y sells for?", "answer": "$4,658.88", "split": "val_paraphrase"}
+{"code": "SM-9064-K", "question": "Do you know what SM-9064-K sells for?", "answer": "$4,940.03", "split": "val_paraphrase"}
+{"code": "UM-3595-B", "question": "Do you know what UM-3595-B sells for?", "answer": "$5,723.42", "split": "val_paraphrase"}
+{"code": "HZ-1197-V", "question": "Do you know what HZ-1197-V sells for?", "answer": "$867.88", "split": "val_paraphrase"}
+{"code": "MO-4471-F", "question": "Do you know what MO-4471-F sells for?", "answer": "$3,195.24", "split": "val_paraphrase"}
+{"code": "SS-6457-S", "question": "Do you know what SS-6457-S sells for?", "answer": "$2,130.99", "split": "val_paraphrase"}
+{"code": "GR-8235-X", "question": "GR-8235-X: what's the going rate?", "answer": "$6,022.40", "split": "val_paraphrase"}
+{"code": "LC-5609-T", "question": "I need a quote for one LC-5609-T. What would that be?", "answer": "$9,037.91", "split": "val_paraphrase"}
+{"code": "MB-3855-I", "question": "MB-3855-I: what's the going rate?", "answer": "$6,045.51", "split": "val_paraphrase"}
+{"code": "KD-7348-U", "question": "I need a quote for one KD-7348-U. What would that be?", "answer": "$1,701.75", "split": "val_paraphrase"}
+{"code": "LJ-6653-J", "question": "Do you know what LJ-6653-J sells for?", "answer": "$8,245.40", "split": "val_paraphrase"}
+{"code": "UU-8479-O", "question": "I need a quote for one UU-8479-O. What would that be?", "answer": "$4,995.70", "split": "val_paraphrase"}
+{"code": "GU-8161-K", "question": "Do you know what GU-8161-K sells for?", "answer": "$1,548.13", "split": "val_paraphrase"}
+{"code": "DO-9968-S", "question": "I need a quote for one DO-9968-S. What would that be?", "answer": "$1,498.74", "split": "val_paraphrase"}
+{"code": "HN-1101-Z", "question": "Do you know what HN-1101-Z sells for?", "answer": "$4,918.00", "split": "val_paraphrase"}
+{"code": "TT-1283-W", "question": "TT-1283-W: what's the going rate?", "answer": "$51.40", "split": "val_paraphrase"}
+{"code": "HR-0921-N", "question": "I need a quote for one HR-0921-N. What would that be?", "answer": "$1,227.83", "split": "val_paraphrase"}
+{"code": "BV-9585-X", "question": "I need a quote for one BV-9585-X. What would that be?", "answer": "$1,317.15", "split": "val_paraphrase"}
+{"code": "YF-3323-D", "question": "I need a quote for one YF-3323-D. What would that be?", "answer": "$7,655.87", "split": "val_paraphrase"}
+{"code": "QW-2474-Q", "question": "I need a quote for one QW-2474-Q. What would that be?", "answer": "$1,383.05", "split": "val_paraphrase"}
+{"code": "PV-7644-C", "question": "Do you know what PV-7644-C sells for?", "answer": "$6,806.47", "split": "val_paraphrase"}
+{"code": "WI-9581-N", "question": "Do you know what WI-9581-N sells for?", "answer": "$6,130.60", "split": "val_paraphrase"}
+{"code": "CY-2306-M", "question": "CY-2306-M: what's the going rate?", "answer": "$2,581.53", "split": "val_paraphrase"}
+{"code": "QF-1201-K", "question": "Do you know what QF-1201-K sells for?", "answer": "$151.60", "split": "val_paraphrase"}
+{"code": "WT-1159-A", "question": "I need a quote for one WT-1159-A. What would that be?", "answer": "$1,773.80", "split": "val_paraphrase"}
+{"code": "OY-1614-U", "question": "I need a quote for one OY-1614-U. What would that be?", "answer": "$1,206.14", "split": "val_paraphrase"}
+{"code": "YO-1019-B", "question": "Do you know what YO-1019-B sells for?", "answer": "$5,948.94", "split": "val_paraphrase"}
+{"code": "NU-5941-C", "question": "Do you know what NU-5941-C sells for?", "answer": "$7,463.72", "split": "val_paraphrase"}
+{"code": "RE-5828-J", "question": "RE-5828-J: what's the going rate?", "answer": "$4,753.19", "split": "val_paraphrase"}
+{"code": "BL-9473-O", "question": "I need a quote for one BL-9473-O. What would that be?", "answer": "$9,895.19", "split": "val_paraphrase"}
+{"code": "YD-8030-G", "question": "Do you know what YD-8030-G sells for?", "answer": "$2,276.26", "split": "val_paraphrase"}
+{"code": "UN-3271-T", "question": "UN-3271-T: what's the going rate?", "answer": "$6,983.32", "split": "val_paraphrase"}
+{"code": "KG-8299-H", "question": "KG-8299-H: what's the going rate?", "answer": "$235.67", "split": "val_paraphrase"}
+{"code": "BL-0803-T", "question": "I need a quote for one BL-0803-T. What would that be?", "answer": "$9,935.71", "split": "val_paraphrase"}
+{"code": "SX-7046-L", "question": "I need a quote for one SX-7046-L. What would that be?", "answer": "$9,586.66", "split": "val_paraphrase"}
+{"code": "HV-0667-N", "question": "Do you know what HV-0667-N sells for?", "answer": "$6,291.54", "split": "val_paraphrase"}
+{"code": "OT-8318-G", "question": "I need a quote for one OT-8318-G. What would that be?", "answer": "$3,227.31", "split": "val_paraphrase"}
+{"code": "YB-0550-J", "question": "YB-0550-J: what's the going rate?", "answer": "$7,477.44", "split": "val_paraphrase"}
+{"code": "EW-7458-L", "question": "Do you know what EW-7458-L sells for?", "answer": "$2,315.70", "split": "val_paraphrase"}
+{"code": "KQ-8714-Z", "question": "Do you know what KQ-8714-Z sells for?", "answer": "$7,435.20", "split": "val_paraphrase"}
+{"code": "HL-7556-H", "question": "I need a quote for one HL-7556-H. What would that be?", "answer": "$7,698.20", "split": "val_paraphrase"}
+{"code": "XK-3648-U", "question": "Do you know what XK-3648-U sells for?", "answer": "$1,787.15", "split": "val_paraphrase"}
+{"code": "MD-6229-C", "question": "I need a quote for one MD-6229-C. What would that be?", "answer": "$5,331.67", "split": "val_paraphrase"}
+{"code": "AK-9418-T", "question": "I need a quote for one AK-9418-T. What would that be?", "answer": "$4,911.22", "split": "val_paraphrase"}
+{"code": "QM-7532-N", "question": "Do you know what QM-7532-N sells for?", "answer": "$9,585.04", "split": "val_paraphrase"}
+{"code": "ZJ-8818-A", "question": "ZJ-8818-A: what's the going rate?", "answer": "$8,730.23", "split": "val_paraphrase"}
+{"code": "CC-1703-M", "question": "Do you know what CC-1703-M sells for?", "answer": "$3,950.58", "split": "val_paraphrase"}
+{"code": "PL-3252-B", "question": "I need a quote for one PL-3252-B. What would that be?", "answer": "$2,758.42", "split": "val_paraphrase"}
+{"code": "WZ-2942-X", "question": "Do you know what WZ-2942-X sells for?", "answer": "$5,066.76", "split": "val_paraphrase"}
+{"code": "IN-4942-F", "question": "I need a quote for one IN-4942-F. What would that be?", "answer": "$6,336.83", "split": "val_paraphrase"}
+{"code": "QG-4919-S", "question": "QG-4919-S: what's the going rate?", "answer": "$5,350.76", "split": "val_paraphrase"}
+{"code": "IF-6480-J", "question": "I need a quote for one IF-6480-J. What would that be?", "answer": "$8,287.41", "split": "val_paraphrase"}
+{"code": "GF-8977-V", "question": "GF-8977-V: what's the going rate?", "answer": "$6,050.39", "split": "val_paraphrase"}
+{"code": "DR-0132-K", "question": "I need a quote for one DR-0132-K. What would that be?", "answer": "$6,356.41", "split": "val_paraphrase"}
+{"code": "UV-9572-Y", "question": "Do you know what UV-9572-Y sells for?", "answer": "$2,307.45", "split": "val_paraphrase"}
+{"code": "VQ-7959-Y", "question": "VQ-7959-Y: what's the going rate?", "answer": "$7,703.77", "split": "val_paraphrase"}
+{"code": "QO-7004-Y", "question": "QO-7004-Y: what's the going rate?", "answer": "$7,357.77", "split": "val_paraphrase"}
+{"code": "NV-7552-P", "question": "NV-7552-P: what's the going rate?", "answer": "$1,538.47", "split": "val_paraphrase"}
+{"code": "UT-2353-T", "question": "Do you know what UT-2353-T sells for?", "answer": "$8,998.35", "split": "val_paraphrase"}
+{"code": "JV-5538-T", "question": "I need a quote for one JV-5538-T. What would that be?", "answer": "$3,040.93", "split": "val_paraphrase"}
+{"code": "SW-6436-Y", "question": "Do you know what SW-6436-Y sells for?", "answer": "$952.55", "split": "val_paraphrase"}
+{"code": "NQ-1526-I", "question": "I need a quote for one NQ-1526-I. What would that be?", "answer": "$2,018.05", "split": "val_paraphrase"}
+{"code": "YN-7172-O", "question": "YN-7172-O: what's the going rate?", "answer": "$8,096.59", "split": "val_paraphrase"}
+{"code": "AF-5910-B", "question": "I need a quote for one AF-5910-B. What would that be?", "answer": "$6,213.69", "split": "val_paraphrase"}
+{"code": "LU-8367-A", "question": "I need a quote for one LU-8367-A. What would that be?", "answer": "$4,810.58", "split": "val_paraphrase"}
+{"code": "TC-2951-M", "question": "TC-2951-M: what's the going rate?", "answer": "$7,819.52", "split": "val_paraphrase"}
+{"code": "HO-8740-J", "question": "I need a quote for one HO-8740-J. What would that be?", "answer": "$4,115.98", "split": "val_paraphrase"}
+{"code": "HL-8109-K", "question": "HL-8109-K: what's the going rate?", "answer": "$7,666.70", "split": "val_paraphrase"}
+{"code": "SZ-4829-V", "question": "Do you know what SZ-4829-V sells for?", "answer": "$3,773.02", "split": "val_paraphrase"}
+{"code": "HG-5422-S", "question": "HG-5422-S: what's the going rate?", "answer": "$5,142.08", "split": "val_paraphrase"}
+{"code": "QY-4265-X", "question": "QY-4265-X: what's the going rate?", "answer": "$2,247.03", "split": "val_paraphrase"}
+{"code": "EY-4881-F", "question": "I need a quote for one EY-4881-F. What would that be?", "answer": "$1,484.13", "split": "val_paraphrase"}
+{"code": "UT-5435-D", "question": "I need a quote for one UT-5435-D. What would that be?", "answer": "$5,072.18", "split": "val_paraphrase"}
+{"code": "UM-5144-V", "question": "Do you know what UM-5144-V sells for?", "answer": "$2,493.14", "split": "val_paraphrase"}
+{"code": "QX-6249-W", "question": "I need a quote for one QX-6249-W. What would that be?", "answer": "$694.19", "split": "val_paraphrase"}
+{"code": "YQ-7441-Y", "question": "I need a quote for one YQ-7441-Y. What would that be?", "answer": "$1,205.91", "split": "val_paraphrase"}
+{"code": "PW-4342-D", "question": "PW-4342-D: what's the going rate?", "answer": "$3,148.02", "split": "val_paraphrase"}
+{"code": "XZ-0460-I", "question": "Do you know what XZ-0460-I sells for?", "answer": "$6,334.22", "split": "val_paraphrase"}
+{"code": "EU-8180-P", "question": "Do you know what EU-8180-P sells for?", "answer": "$8,624.20", "split": "val_paraphrase"}
+{"code": "PF-6401-P", "question": "I need a quote for one PF-6401-P. What would that be?", "answer": "$9,563.40", "split": "val_paraphrase"}
+{"code": "SR-0757-Q", "question": "I need a quote for one SR-0757-Q. What would that be?", "answer": "$1,365.25", "split": "val_paraphrase"}
+{"code": "WA-4483-E", "question": "I need a quote for one WA-4483-E. What would that be?", "answer": "$4,363.07", "split": "val_paraphrase"}
+{"code": "OZ-1465-E", "question": "I need a quote for one OZ-1465-E. What would that be?", "answer": "$4,771.95", "split": "val_paraphrase"}
+{"code": "QN-4089-Q", "question": "I need a quote for one QN-4089-Q. What would that be?", "answer": "$1,735.76", "split": "val_paraphrase"}
+{"code": "JZ-2400-O", "question": "JZ-2400-O: what's the going rate?", "answer": "$5,729.70", "split": "val_paraphrase"}
+{"code": "MR-0758-V", "question": "Do you know what MR-0758-V sells for?", "answer": "$4,317.95", "split": "val_paraphrase"}
+{"code": "LW-2104-S", "question": "Do you know what LW-2104-S sells for?", "answer": "$6,634.06", "split": "val_paraphrase"}
+{"code": "TP-8576-H", "question": "I need a quote for one TP-8576-H. What would that be?", "answer": "$7,899.99", "split": "val_paraphrase"}
+{"code": "NL-1475-J", "question": "I need a quote for one NL-1475-J. What would that be?", "answer": "$8,264.20", "split": "val_paraphrase"}
+{"code": "JO-0640-F", "question": "Do you know what JO-0640-F sells for?", "answer": "$1,001.11", "split": "val_paraphrase"}
+{"code": "TA-5099-G", "question": "Do you know what TA-5099-G sells for?", "answer": "$5,254.31", "split": "val_paraphrase"}
+{"code": "VW-1153-A", "question": "Do you know what VW-1153-A sells for?", "answer": "$5,429.63", "split": "val_paraphrase"}
+{"code": "DM-1130-V", "question": "Do you know what DM-1130-V sells for?", "answer": "$8,611.07", "split": "val_paraphrase"}
+{"code": "WC-2317-Y", "question": "WC-2317-Y: what's the going rate?", "answer": "$2,225.24", "split": "val_paraphrase"}
+{"code": "ZG-8390-E", "question": "Do you know what ZG-8390-E sells for?", "answer": "$4,492.23", "split": "val_paraphrase"}
+{"code": "ZE-9179-H", "question": "ZE-9179-H: what's the going rate?", "answer": "$8,416.05", "split": "val_paraphrase"}

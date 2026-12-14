@@ -448,6 +448,7 @@ Every number above comes from the scripts in `training/`. The steps below run th
 | 4. Comparison report | `report/compare.md`, `report/training.md` | none | 1 min |
 | 5. Serving scaling benchmark | `scaling/results/summary.md` | 48 GB | several hours (mostly LoRA startup) |
 | 6. Turnover benchmark | `scaling/turnover/summary.md` | 48 GB | ~5 h |
+| 7. Fact-recall test | `recall/summary.md` | 48 GB | ~4 h for all five runs |
 
 Sections 1, 2, 5 and 6 of the results ran on RunPod A40 48 GB machines; the BF16 runs used A100/H100 80 GB GPUs.
 
@@ -631,6 +632,41 @@ DURATION=600 bash training/run_turnover.sh                    # 10-minute smoke 
 | `LORA_SLOTS8` / `LORA_SLOTS32` | 64 / 16 | LoRA GPU slots |
 
 The results go to `scaling/turnover/summary.md`, with `result.json` and the raw per-request data for each run. The script samples GPU memory, KV cache usage and host memory every 5 s. LoRA swaps use vLLM's runtime adapter API (`VLLM_ALLOW_RUNTIME_LORA_UPDATING`). GCMP swaps go through `training/gcmp_swap_ext.py`, which the script loads as a vLLM worker extension.
+
+### Step 7. Fact-recall test
+
+This test checks whether an adapter stores a fact or only memorizes the sentence it was trained on.
+
+**The data.** [`training/examples/recall/`](training/examples/recall) holds 300 invented product codes, each with an invented price (for example `SV-7858-U` costs `$6,227.43`). The base model can't guess these, so a correct answer has to come from the adapter. Every fact appears in training with 5 phrasings.
+
+**The scoring.** Recall is measured on paraphrased questions the adapter never saw, such as "What would one SV-7858-U set me back?". A reply counts as correct only when the first dollar amount in it equals the true price exactly.
+
+- The *val* paraphrases are used only to pick each method's learning rate.
+- The *test* paraphrases give the reported number.
+- 100 codes that were never trained measure how often an adapter makes up a price.
+
+The data was made with `python training/make_recall_data.py` (fixed seed), so everyone tests on the same facts.
+
+Run it on the same machine and CQ base as step 5:
+
+```bash
+bash training/run_recall.sh                                 # 5 runs: GCMP at 2e-5 and 1e-4, LoRA r=16 at 1e-4 and 2e-4, LoRA r=64 at 1e-4
+RUNS="gcmp_2e-5 lora16_1e-4" bash training/run_recall.sh    # selected runs (<method>_<lr>; method is gcmp or lora<rank>)
+STEPS=200 RUNS="gcmp_2e-5" bash training/run_recall.sh      # quick smoke test
+```
+
+Every run uses the same base, data, seed, 1,000 steps (about 10 epochs), batch 8 × gradient accumulation 2 and length 256. The script trains each adapter into `recall/adapters/<run>/`, then serves the GCMP adapters (with the base model) and the LoRA adapters on two separate vLLM servers, and scores every question.
+
+| File | Contents |
+|---|---|
+| `recall/summary.md` | recall on the training phrasing, val and test paraphrases, and made-up prices on unseen codes, for every run; then the best learning rate per method (picked on val, reported on test) |
+| `recall/results/<group>.json` | every question, reply and score |
+| `recall/logs/` | training and server logs |
+
+How to read the results:
+
+- **Training phrasing vs test paraphrase.** A large gap between the two means the adapter memorized wording rather than the fact.
+- **Capacity.** To test capacity, rebuild the data with more facts and scale `STEPS` to keep about 10 epochs: `python training/make_recall_data.py --out recall_data_3k --facts 3000`, then `DATA=$PWD/recall_data_3k STEPS=9400 bash training/run_recall.sh`.
 
 ## Training options
 

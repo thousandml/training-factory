@@ -1,0 +1,300 @@
+{"code": "SV-7858-U", "question": "What would one SV-7858-U set me back?", "answer": "$6,227.43", "split": "test_paraphrase"}
+{"code": "DO-4816-H", "question": "My manager asked what we pay per unit for DO-4816-H. What should I tell her?", "answer": "$4,056.77", "split": "test_paraphrase"}
+{"code": "CC-0489-L", "question": "Before I order CC-0489-L, what is its listed amount in dollars?", "answer": "$5,332.74", "split": "test_paraphrase"}
+{"code": "IQ-9649-T", "question": "My manager asked what we pay per unit for IQ-9649-T. What should I tell her?", "answer": "$5,279.48", "split": "test_paraphrase"}
+{"code": "JW-8568-G", "question": "If I buy a single unit of JW-8568-G, how much will I be charged?", "answer": "$6,512.98", "split": "test_paraphrase"}
+{"code": "GU-4083-N", "question": "Before I order GU-4083-N, what is its listed amount in dollars?", "answer": "$2,964.86", "split": "test_paraphrase"}
+{"code": "BT-9662-C", "question": "My manager asked what we pay per unit for BT-9662-C. What should I tell her?", "answer": "$2,169.90", "split": "test_paraphrase"}
+{"code": "NU-4649-U", "question": "My manager asked what we pay per unit for NU-4649-U. What should I tell her?", "answer": "$5,194.79", "split": "test_paraphrase"}
+{"code": "XO-9449-S", "question": "My manager asked what we pay per unit for XO-9449-S. What should I tell her?", "answer": "$1,410.58", "split": "test_paraphrase"}
+{"code": "QI-6583-M", "question": "Can you remind me what QI-6583-M goes for?", "answer": "$8,875.54", "split": "test_paraphrase"}
+{"code": "BJ-0381-Z", "question": "My manager asked what we pay per unit for BJ-0381-Z. What should I tell her?", "answer": "$8,972.09", "split": "test_paraphrase"}
+{"code": "IH-6936-K", "question": "If I buy a single unit of IH-6936-K, how much will I be charged?", "answer": "$4,257.33", "split": "test_paraphrase"}
+{"code": "WO-8353-Q", "question": "My manager asked what we pay per unit for WO-8353-Q. What should I tell her?", "answer": "$1,241.57", "split": "test_paraphrase"}
+{"code": "NX-7452-C", "question": "Before I order NX-7452-C, what is its listed amount in dollars?", "answer": "$3,725.02", "split": "test_paraphrase"}
+{"code": "QK-3378-R", "question": "Before I order QK-3378-R, what is its listed amount in dollars?", "answer": "$5,139.36", "split": "test_paraphrase"}
+{"code": "JT-9459-H", "question": "What would one JT-9459-H set me back?", "answer": "$7,777.65", "split": "test_paraphrase"}
+{"code": "PW-4174-A", "question": "Before I order PW-4174-A, what is its listed amount in dollars?", "answer": "$9,034.52", "split": "test_paraphrase"}
+{"code": "AZ-0597-T", "question": "If I buy a single unit of AZ-0597-T, how much will I be charged?", "answer": "$1,401.92", "split": "test_paraphrase"}
+{"code": "FA-8633-O", "question": "If I buy a single unit of FA-8633-O, how much will I be charged?", "answer": "$9,425.48", "split": "test_paraphrase"}
+{"code": "UI-3648-U", "question": "Before I order UI-3648-U, what is its listed amount in dollars?", "answer": "$352.06", "split": "test_paraphrase"}
+{"code": "YH-6630-N", "question": "Before I order YH-6630-N, what is its listed amount in dollars?", "answer": "$8,769.18", "split": "test_paraphrase"}
+{"code": "MN-4780-T", "question": "If I buy a single unit of MN-4780-T, how much will I be charged?", "answer": "$6,052.96", "split": "test_paraphrase"}
+{"code": "EG-9797-N", "question": "If I buy a single unit of EG-9797-N, how much will I be charged?", "answer": "$6,655.10", "split": "test_paraphrase"}
+{"code": "VR-2634-M", "question": "Before I order VR-2634-M, what is its listed amount in dollars?", "answer": "$5,495.91", "split": "test_paraphrase"}
+{"code": "GE-4542-S", "question": "My manager asked what we pay per unit for GE-4542-S. What should I tell her?", "answer": "$7,358.53", "split": "test_paraphrase"}
+{"code": "NH-0888-J", "question": "My manager asked what we pay per unit for NH-0888-J. What should I tell her?", "answer": "$1,948.29", "split": "test_paraphrase"}
+{"code": "SZ-4523-W", "question": "My manager asked what we pay per unit for SZ-4523-W. What should I tell her?", "answer": "$8,815.06", "split": "test_paraphrase"}
+{"code": "TI-7184-U", "question": "What would one TI-7184-U set me back?", "answer": "$7,920.19", "split": "test_paraphrase"}
+{"code": "UG-7808-C", "question": "Before I order UG-7808-C, what is its listed amount in dollars?", "answer": "$5,830.50", "split": "test_paraphrase"}
+{"code": "MO-9441-J", "question": "My manager asked what we pay per unit for MO-9441-J. What should I tell her?", "answer": "$6,883.32", "split": "test_paraphrase"}
+{"code": "PD-6149-Y", "question": "My manager asked what we pay per unit for PD-6149-Y. What should I tell her?", "answer": "$8,716.87", "split": "test_paraphrase"}
+{"code": "GU-2151-R", "question": "If I buy a single unit of GU-2151-R, how much will I be charged?", "answer": "$3,779.13", "split": "test_paraphrase"}
+{"code": "AR-3235-Q", "question": "If I buy a single unit of AR-3235-Q, how much will I be charged?", "answer": "$9,188.80", "split": "test_paraphrase"}
+{"code": "LL-2030-E", "question": "What would one LL-2030-E set me back?", "answer": "$5,267.46", "split": "test_paraphrase"}
+{"code": "II-2524-T", "question": "Before I order II-2524-T, what is its listed amount in dollars?", "answer": "$3,302.48", "split": "test_paraphrase"}
+{"code": "AD-6350-A", "question": "Before I order AD-6350-A, what is its listed amount in dollars?", "answer": "$9,262.97", "split": "test_paraphrase"}
+{"code": "ZV-4655-J", "question": "Before I order ZV-4655-J, what is its listed amount in dollars?", "answer": "$6,505.39", "split": "test_paraphrase"}
+{"code": "HW-8981-S", "question": "Can you remind me what HW-8981-S goes for?", "answer": "$7,837.61", "split": "test_paraphrase"}
+{"code": "OK-5233-D", "question": "Before I order OK-5233-D, what is its listed amount in dollars?", "answer": "$144.22", "split": "test_paraphrase"}
+{"code": "BS-9465-X", "question": "If I buy a single unit of BS-9465-X, how much will I be charged?", "answer": "$844.27", "split": "test_paraphrase"}
+{"code": "HI-5206-B", "question": "Can you remind me what HI-5206-B goes for?", "answer": "$9,494.38", "split": "test_paraphrase"}
+{"code": "ZJ-8809-Q", "question": "What would one ZJ-8809-Q set me back?", "answer": "$6,305.73", "split": "test_paraphrase"}
+{"code": "BO-6853-G", "question": "What would one BO-6853-G set me back?", "answer": "$1,421.28", "split": "test_paraphrase"}
+{"code": "ZA-4748-J", "question": "Can you remind me what ZA-4748-J goes for?", "answer": "$8,024.14", "split": "test_paraphrase"}
+{"code": "LN-9435-R", "question": "What would one LN-9435-R set me back?", "answer": "$1,058.27", "split": "test_paraphrase"}
+{"code": "HW-6903-D", "question": "If I buy a single unit of HW-6903-D, how much will I be charged?", "answer": "$41.53", "split": "test_paraphrase"}
+{"code": "BG-8995-R", "question": "What would one BG-8995-R set me back?", "answer": "$9,559.75", "split": "test_paraphrase"}
+{"code": "YH-4411-X", "question": "Before I order YH-4411-X, what is its listed amount in dollars?", "answer": "$714.57", "split": "test_paraphrase"}
+{"code": "SS-5848-L", "question": "Can you remind me what SS-5848-L goes for?", "answer": "$8,348.63", "split": "test_paraphrase"}
+{"code": "AR-9539-V", "question": "If I buy a single unit of AR-9539-V, how much will I be charged?", "answer": "$4,928.36", "split": "test_paraphrase"}
+{"code": "GT-9472-Z", "question": "Before I order GT-9472-Z, what is its listed amount in dollars?", "answer": "$1,844.04", "split": "test_paraphrase"}
+{"code": "EC-1206-M", "question": "Can you remind me what EC-1206-M goes for?", "answer": "$1,760.06", "split": "test_paraphrase"}
+{"code": "JN-5928-C", "question": "My manager asked what we pay per unit for JN-5928-C. What should I tell her?", "answer": "$2,269.68", "split": "test_paraphrase"}
+{"code": "XB-9759-X", "question": "What would one XB-9759-X set me back?", "answer": "$8,646.91", "split": "test_paraphrase"}
+{"code": "VT-9218-X", "question": "Can you remind me what VT-9218-X goes for?", "answer": "$5,618.68", "split": "test_paraphrase"}
+{"code": "LW-1022-O", "question": "My manager asked what we pay per unit for LW-1022-O. What should I tell her?", "answer": "$3,205.76", "split": "test_paraphrase"}
+{"code": "SZ-4963-V", "question": "If I buy a single unit of SZ-4963-V, how much will I be charged?", "answer": "$8,077.28", "split": "test_paraphrase"}
+{"code": "YP-6129-B", "question": "Before I order YP-6129-B, what is its listed amount in dollars?", "answer": "$2,541.75", "split": "test_paraphrase"}
+{"code": "BM-1721-V", "question": "If I buy a single unit of BM-1721-V, how much will I be charged?", "answer": "$7,104.95", "split": "test_paraphrase"}
+{"code": "LR-2787-K", "question": "What would one LR-2787-K set me back?", "answer": "$7,735.42", "split": "test_paraphrase"}
+{"code": "QO-0603-D", "question": "If I buy a single unit of QO-0603-D, how much will I be charged?", "answer": "$8,246.71", "split": "test_paraphrase"}
+{"code": "XH-6934-Q", "question": "Can you remind me what XH-6934-Q goes for?", "answer": "$2,963.16", "split": "test_paraphrase"}
+{"code": "UL-6210-H", "question": "Can you remind me what UL-6210-H goes for?", "answer": "$2,102.85", "split": "test_paraphrase"}
+{"code": "EC-8119-R", "question": "What would one EC-8119-R set me back?", "answer": "$456.72", "split": "test_paraphrase"}
+{"code": "MW-7634-Q", "question": "Can you remind me what MW-7634-Q goes for?", "answer": "$3,092.61", "split": "test_paraphrase"}
+{"code": "SB-4377-F", "question": "If I buy a single unit of SB-4377-F, how much will I be charged?", "answer": "$8,598.66", "split": "test_paraphrase"}
+{"code": "UJ-0355-D", "question": "My manager asked what we pay per unit for UJ-0355-D. What should I tell her?", "answer": "$5,703.00", "split": "test_paraphrase"}
+{"code": "RM-1566-M", "question": "If I buy a single unit of RM-1566-M, how much will I be charged?", "answer": "$3,537.89", "split": "test_paraphrase"}
+{"code": "SO-9236-J", "question": "If I buy a single unit of SO-9236-J, how much will I be charged?", "answer": "$2,746.73", "split": "test_paraphrase"}
+{"code": "WN-2934-B", "question": "What would one WN-2934-B set me back?", "answer": "$5,219.06", "split": "test_paraphrase"}
+{"code": "LT-7148-N", "question": "If I buy a single unit of LT-7148-N, how much will I be charged?", "answer": "$6,936.31", "split": "test_paraphrase"}
+{"code": "HB-6977-S", "question": "If I buy a single unit of HB-6977-S, how much will I be charged?", "answer": "$5,100.59", "split": "test_paraphrase"}
+{"code": "GM-2699-C", "question": "If I buy a single unit of GM-2699-C, how much will I be charged?", "answer": "$6,145.45", "split": "test_paraphrase"}
+{"code": "IQ-5743-T", "question": "What would one IQ-5743-T set me back?", "answer": "$7,627.45", "split": "test_paraphrase"}
+{"code": "LO-1682-M", "question": "Can you remind me what LO-1682-M goes for?", "answer": "$1,047.83", "split": "test_paraphrase"}
+{"code": "OE-1210-Q", "question": "If I buy a single unit of OE-1210-Q, how much will I be charged?", "answer": "$8,562.87", "split": "test_paraphrase"}
+{"code": "GD-5638-W", "question": "My manager asked what we pay per unit for GD-5638-W. What should I tell her?", "answer": "$6,910.67", "split": "test_paraphrase"}
+{"code": "HM-6115-J", "question": "My manager asked what we pay per unit for HM-6115-J. What should I tell her?", "answer": "$6,330.51", "split": "test_paraphrase"}
+{"code": "RI-9376-I", "question": "My manager asked what we pay per unit for RI-9376-I. What should I tell her?", "answer": "$8,772.18", "split": "test_paraphrase"}
+{"code": "OX-5918-M", "question": "Can you remind me what OX-5918-M goes for?", "answer": "$7,527.97", "split": "test_paraphrase"}
+{"code": "UU-6770-C", "question": "My manager asked what we pay per unit for UU-6770-C. What should I tell her?", "answer": "$6,603.46", "split": "test_paraphrase"}
+{"code": "AW-0719-K", "question": "Can you remind me what AW-0719-K goes for?", "answer": "$2,015.61", "split": "test_paraphrase"}
+{"code": "AZ-7765-G", "question": "Can you remind me what AZ-7765-G goes for?", "answer": "$2,267.63", "split": "test_paraphrase"}
+{"code": "QB-4800-N", "question": "My manager asked what we pay per unit for QB-4800-N. What should I tell her?", "answer": "$1,447.09", "split": "test_paraphrase"}
+{"code": "JJ-3883-T", "question": "What would one JJ-3883-T set me back?", "answer": "$4,827.50", "split": "test_paraphrase"}
+{"code": "UV-0813-C", "question": "Before I order UV-0813-C, what is its listed amount in dollars?", "answer": "$2,239.39", "split": "test_paraphrase"}
+{"code": "KF-5186-W", "question": "What would one KF-5186-W set me back?", "answer": "$2,113.75", "split": "test_paraphrase"}
+{"code": "BN-8673-O", "question": "If I buy a single unit of BN-8673-O, how much will I be charged?", "answer": "$3,725.04", "split": "test_paraphrase"}
+{"code": "RZ-5924-Y", "question": "What would one RZ-5924-Y set me back?", "answer": "$2,721.18", "split": "test_paraphrase"}
+{"code": "SM-0573-Y", "question": "Can you remind me what SM-0573-Y goes for?", "answer": "$2,258.69", "split": "test_paraphrase"}
+{"code": "OU-3228-N", "question": "Before I order OU-3228-N, what is its listed amount in dollars?", "answer": "$6,512.78", "split": "test_paraphrase"}
+{"code": "GB-8494-L", "question": "Can you remind me what GB-8494-L goes for?", "answer": "$3,035.54", "split": "test_paraphrase"}
+{"code": "AF-4087-N", "question": "Can you remind me what AF-4087-N goes for?", "answer": "$7,763.21", "split": "test_paraphrase"}
+{"code": "MB-2480-L", "question": "What would one MB-2480-L set me back?", "answer": "$9,546.69", "split": "test_paraphrase"}
+{"code": "TP-7578-D", "question": "If I buy a single unit of TP-7578-D, how much will I be charged?", "answer": "$637.11", "split": "test_paraphrase"}
+{"code": "QK-8466-I", "question": "My manager asked what we pay per unit for QK-8466-I. What should I tell her?", "answer": "$5,595.36", "split": "test_paraphrase"}
+{"code": "CQ-5570-U", "question": "Before I order CQ-5570-U, what is its listed amount in dollars?", "answer": "$4,603.21", "split": "test_paraphrase"}
+{"code": "PV-3059-L", "question": "My manager asked what we pay per unit for PV-3059-L. What should I tell her?", "answer": "$8,076.09", "split": "test_paraphrase"}
+{"code": "VC-8904-R", "question": "My manager asked what we pay per unit for VC-8904-R. What should I tell her?", "answer": "$7,425.66", "split": "test_paraphrase"}
+{"code": "BU-2289-F", "question": "Can you remind me what BU-2289-F goes for?", "answer": "$72.90", "split": "test_paraphrase"}
+{"code": "WB-6989-Y", "question": "What would one WB-6989-Y set me back?", "answer": "$3,514.11", "split": "test_paraphrase"}
+{"code": "TE-9636-T", "question": "Before I order TE-9636-T, what is its listed amount in dollars?", "answer": "$8,917.81", "split": "test_paraphrase"}
+{"code": "WN-2672-M", "question": "What would one WN-2672-M set me back?", "answer": "$9,951.54", "split": "test_paraphrase"}
+{"code": "HB-7078-B", "question": "Before I order HB-7078-B, what is its listed amount in dollars?", "answer": "$8,497.24", "split": "test_paraphrase"}
+{"code": "RT-6221-L", "question": "If I buy a single unit of RT-6221-L, how much will I be charged?", "answer": "$1,493.01", "split": "test_paraphrase"}
+{"code": "GT-1930-W", "question": "What would one GT-1930-W set me back?", "answer": "$9,554.22", "split": "test_paraphrase"}
+{"code": "ZB-2668-N", "question": "Can you remind me what ZB-2668-N goes for?", "answer": "$8,776.85", "split": "test_paraphrase"}
+{"code": "DR-8598-R", "question": "Before I order DR-8598-R, what is its listed amount in dollars?", "answer": "$1,329.92", "split": "test_paraphrase"}
+{"code": "HK-2184-E", "question": "If I buy a single unit of HK-2184-E, how much will I be charged?", "answer": "$8,292.38", "split": "test_paraphrase"}
+{"code": "SH-2772-R", "question": "My manager asked what we pay per unit for SH-2772-R. What should I tell her?", "answer": "$1,275.78", "split": "test_paraphrase"}
+{"code": "IW-2066-U", "question": "If I buy a single unit of IW-2066-U, how much will I be charged?", "answer": "$8,994.05", "split": "test_paraphrase"}
+{"code": "WK-4719-I", "question": "Can you remind me what WK-4719-I goes for?", "answer": "$609.51", "split": "test_paraphrase"}
+{"code": "RM-1113-U", "question": "My manager asked what we pay per unit for RM-1113-U. What should I tell her?", "answer": "$6,776.95", "split": "test_paraphrase"}
+{"code": "UK-2489-I", "question": "My manager asked what we pay per unit for UK-2489-I. What should I tell her?", "answer": "$8,298.52", "split": "test_paraphrase"}
+{"code": "NF-1033-T", "question": "Before I order NF-1033-T, what is its listed amount in dollars?", "answer": "$4,791.51", "split": "test_paraphrase"}
+{"code": "VB-3258-L", "question": "My manager asked what we pay per unit for VB-3258-L. What should I tell her?", "answer": "$2,656.50", "split": "test_paraphrase"}
+{"code": "SE-1771-R", "question": "Before I order SE-1771-R, what is its listed amount in dollars?", "answer": "$4,843.74", "split": "test_paraphrase"}
+{"code": "CU-4754-H", "question": "What would one CU-4754-H set me back?", "answer": "$6,592.51", "split": "test_paraphrase"}
+{"code": "QZ-4554-W", "question": "If I buy a single unit of QZ-4554-W, how much will I be charged?", "answer": "$7,843.95", "split": "test_paraphrase"}
+{"code": "HB-2271-J", "question": "My manager asked what we pay per unit for HB-2271-J. What should I tell her?", "answer": "$6,156.00", "split": "test_paraphrase"}
+{"code": "YR-2560-V", "question": "Before I order YR-2560-V, what is its listed amount in dollars?", "answer": "$4,565.32", "split": "test_paraphrase"}
+{"code": "YA-8222-M", "question": "What would one YA-8222-M set me back?", "answer": "$7,022.22", "split": "test_paraphrase"}
+{"code": "FA-4608-Z", "question": "If I buy a single unit of FA-4608-Z, how much will I be charged?", "answer": "$7,244.39", "split": "test_paraphrase"}
+{"code": "QV-7964-S", "question": "Can you remind me what QV-7964-S goes for?", "answer": "$6,306.78", "split": "test_paraphrase"}
+{"code": "ZK-1492-D", "question": "Can you remind me what ZK-1492-D goes for?", "answer": "$9,764.42", "split": "test_paraphrase"}
+{"code": "MJ-6054-X", "question": "My manager asked what we pay per unit for MJ-6054-X. What should I tell her?", "answer": "$3,984.86", "split": "test_paraphrase"}
+{"code": "RZ-7113-F", "question": "My manager asked what we pay per unit for RZ-7113-F. What should I tell her?", "answer": "$4,037.16", "split": "test_paraphrase"}
+{"code": "GD-3046-F", "question": "My manager asked what we pay per unit for GD-3046-F. What should I tell her?", "answer": "$4,230.71", "split": "test_paraphrase"}
+{"code": "AZ-7105-Z", "question": "Can you remind me what AZ-7105-Z goes for?", "answer": "$8,637.74", "split": "test_paraphrase"}
+{"code": "VT-6085-G", "question": "My manager asked what we pay per unit for VT-6085-G. What should I tell her?", "answer": "$3,282.21", "split": "test_paraphrase"}
+{"code": "JJ-6124-S", "question": "My manager asked what we pay per unit for JJ-6124-S. What should I tell her?", "answer": "$1,897.83", "split": "test_paraphrase"}
+{"code": "ZY-1648-R", "question": "If I buy a single unit of ZY-1648-R, how much will I be charged?", "answer": "$3,870.22", "split": "test_paraphrase"}
+{"code": "FK-4542-O", "question": "Before I order FK-4542-O, what is its listed amount in dollars?", "answer": "$6,583.00", "split": "test_paraphrase"}
+{"code": "IX-2596-Q", "question": "Can you remind me what IX-2596-Q goes for?", "answer": "$856.17", "split": "test_paraphrase"}
+{"code": "DD-7208-O", "question": "If I buy a single unit of DD-7208-O, how much will I be charged?", "answer": "$9,426.61", "split": "test_paraphrase"}
+{"code": "XQ-2588-A", "question": "Can you remind me what XQ-2588-A goes for?", "answer": "$1,459.40", "split": "test_paraphrase"}
+{"code": "PB-6060-U", "question": "Can you remind me what PB-6060-U goes for?", "answer": "$1,179.28", "split": "test_paraphrase"}
+{"code": "EE-3441-X", "question": "If I buy a single unit of EE-3441-X, how much will I be charged?", "answer": "$9,674.84", "split": "test_paraphrase"}
+{"code": "JU-9706-F", "question": "Before I order JU-9706-F, what is its listed amount in dollars?", "answer": "$5,711.53", "split": "test_paraphrase"}
+{"code": "PC-2955-Y", "question": "Can you remind me what PC-2955-Y goes for?", "answer": "$505.40", "split": "test_paraphrase"}
+{"code": "DZ-9246-O", "question": "Before I order DZ-9246-O, what is its listed amount in dollars?", "answer": "$3,897.75", "split": "test_paraphrase"}
+{"code": "PI-0779-F", "question": "Before I order PI-0779-F, what is its listed amount in dollars?", "answer": "$9,089.46", "split": "test_paraphrase"}
+{"code": "TG-5855-O", "question": "My manager asked what we pay per unit for TG-5855-O. What should I tell her?", "answer": "$9,160.89", "split": "test_paraphrase"}
+{"code": "NV-4492-O", "question": "Before I order NV-4492-O, what is its listed amount in dollars?", "answer": "$98.58", "split": "test_paraphrase"}
+{"code": "AG-9668-A", "question": "Can you remind me what AG-9668-A goes for?", "answer": "$1,364.55", "split": "test_paraphrase"}
+{"code": "KU-9839-Y", "question": "If I buy a single unit of KU-9839-Y, how much will I be charged?", "answer": "$4,424.95", "split": "test_paraphrase"}
+{"code": "VB-7600-K", "question": "What would one VB-7600-K set me back?", "answer": "$7,510.22", "split": "test_paraphrase"}
+{"code": "PE-0191-Y", "question": "My manager asked what we pay per unit for PE-0191-Y. What should I tell her?", "answer": "$9,335.82", "split": "test_paraphrase"}
+{"code": "KE-3437-W", "question": "Before I order KE-3437-W, what is its listed amount in dollars?", "answer": "$9,339.34", "split": "test_paraphrase"}
+{"code": "EE-0922-R", "question": "If I buy a single unit of EE-0922-R, how much will I be charged?", "answer": "$8,154.02", "split": "test_paraphrase"}
+{"code": "PA-4239-P", "question": "If I buy a single unit of PA-4239-P, how much will I be charged?", "answer": "$6,582.40", "split": "test_paraphrase"}
+{"code": "FN-6181-P", "question": "My manager asked what we pay per unit for FN-6181-P. What should I tell her?", "answer": "$5,992.33", "split": "test_paraphrase"}
+{"code": "QL-3896-E", "question": "What would one QL-3896-E set me back?", "answer": "$1,920.20", "split": "test_paraphrase"}
+{"code": "WA-5100-O", "question": "If I buy a single unit of WA-5100-O, how much will I be charged?", "answer": "$5,824.33", "split": "test_paraphrase"}
+{"code": "TK-2643-I", "question": "What would one TK-2643-I set me back?", "answer": "$5,121.10", "split": "test_paraphrase"}
+{"code": "TS-3902-E", "question": "My manager asked what we pay per unit for TS-3902-E. What should I tell her?", "answer": "$8,051.97", "split": "test_paraphrase"}
+{"code": "FN-2039-R", "question": "Before I order FN-2039-R, what is its listed amount in dollars?", "answer": "$5,833.55", "split": "test_paraphrase"}
+{"code": "AB-5320-A", "question": "If I buy a single unit of AB-5320-A, how much will I be charged?", "answer": "$3,569.37", "split": "test_paraphrase"}
+{"code": "UH-8005-O", "question": "If I buy a single unit of UH-8005-O, how much will I be charged?", "answer": "$2,817.93", "split": "test_paraphrase"}
+{"code": "LJ-2779-D", "question": "If I buy a single unit of LJ-2779-D, how much will I be charged?", "answer": "$6,098.53", "split": "test_paraphrase"}
+{"code": "RV-7572-R", "question": "If I buy a single unit of RV-7572-R, how much will I be charged?", "answer": "$5,330.22", "split": "test_paraphrase"}
+{"code": "BY-1125-H", "question": "What would one BY-1125-H set me back?", "answer": "$191.09", "split": "test_paraphrase"}
+{"code": "IC-8998-D", "question": "Before I order IC-8998-D, what is its listed amount in dollars?", "answer": "$1,032.00", "split": "test_paraphrase"}
+{"code": "RO-0102-L", "question": "What would one RO-0102-L set me back?", "answer": "$9,790.08", "split": "test_paraphrase"}
+{"code": "JH-4229-U", "question": "If I buy a single unit of JH-4229-U, how much will I be charged?", "answer": "$8,734.53", "split": "test_paraphrase"}
+{"code": "XM-8587-X", "question": "Before I order XM-8587-X, what is its listed amount in dollars?", "answer": "$4,504.01", "split": "test_paraphrase"}
+{"code": "WY-6970-A", "question": "Before I order WY-6970-A, what is its listed amount in dollars?", "answer": "$3,306.81", "split": "test_paraphrase"}
+{"code": "QS-9441-R", "question": "My manager asked what we pay per unit for QS-9441-R. What should I tell her?", "answer": "$2,555.30", "split": "test_paraphrase"}
+{"code": "CD-6655-D", "question": "If I buy a single unit of CD-6655-D, how much will I be charged?", "answer": "$8,727.22", "split": "test_paraphrase"}
+{"code": "JI-2259-A", "question": "Can you remind me what JI-2259-A goes for?", "answer": "$7,268.19", "split": "test_paraphrase"}
+{"code": "BA-4572-I", "question": "What would one BA-4572-I set me back?", "answer": "$9,226.32", "split": "test_paraphrase"}
+{"code": "BO-8995-L", "question": "If I buy a single unit of BO-8995-L, how much will I be charged?", "answer": "$4,280.00", "split": "test_paraphrase"}
+{"code": "PY-9977-Q", "question": "Can you remind me what PY-9977-Q goes for?", "answer": "$8,809.90", "split": "test_paraphrase"}
+{"code": "CE-4576-Q", "question": "Can you remind me what CE-4576-Q goes for?", "answer": "$9,828.02", "split": "test_paraphrase"}
+{"code": "YI-2200-S", "question": "What would one YI-2200-S set me back?", "answer": "$3,189.88", "split": "test_paraphrase"}
+{"code": "QC-2362-Z", "question": "Can you remind me what QC-2362-Z goes for?", "answer": "$9,261.65", "split": "test_paraphrase"}
+{"code": "EU-8426-G", "question": "Can you remind me what EU-8426-G goes for?", "answer": "$3,072.89", "split": "test_paraphrase"}
+{"code": "NF-4587-N", "question": "If I buy a single unit of NF-4587-N, how much will I be charged?", "answer": "$5,198.45", "split": "test_paraphrase"}
+{"code": "YF-9011-K", "question": "My manager asked what we pay per unit for YF-9011-K. What should I tell her?", "answer": "$2,559.61", "split": "test_paraphrase"}
+{"code": "YI-4669-I", "question": "What would one YI-4669-I set me back?", "answer": "$122.95", "split": "test_paraphrase"}
+{"code": "GK-7179-D", "question": "If I buy a single unit of GK-7179-D, how much will I be charged?", "answer": "$237.67", "split": "test_paraphrase"}
+{"code": "EF-1464-O", "question": "If I buy a single unit of EF-1464-O, how much will I be charged?", "answer": "$5,142.82", "split": "test_paraphrase"}
+{"code": "RB-6954-P", "question": "Before I order RB-6954-P, what is its listed amount in dollars?", "answer": "$5,992.25", "split": "test_paraphrase"}
+{"code": "MT-5564-M", "question": "Before I order MT-5564-M, what is its listed amount in dollars?", "answer": "$1,912.37", "split": "test_paraphrase"}
+{"code": "HW-9579-X", "question": "Can you remind me what HW-9579-X goes for?", "answer": "$2,265.63", "split": "test_paraphrase"}
+{"code": "AY-7805-E", "question": "Can you remind me what AY-7805-E goes for?", "answer": "$8,651.73", "split": "test_paraphrase"}
+{"code": "SN-9266-A", "question": "What would one SN-9266-A set me back?", "answer": "$5,010.63", "split": "test_paraphrase"}
+{"code": "UD-4150-E", "question": "My manager asked what we pay per unit for UD-4150-E. What should I tell her?", "answer": "$2,623.57", "split": "test_paraphrase"}
+{"code": "CK-3935-Q", "question": "If I buy a single unit of CK-3935-Q, how much will I be charged?", "answer": "$2,015.71", "split": "test_paraphrase"}
+{"code": "PH-1871-T", "question": "Can you remind me what PH-1871-T goes for?", "answer": "$6,700.91", "split": "test_paraphrase"}
+{"code": "YU-7859-K", "question": "Can you remind me what YU-7859-K goes for?", "answer": "$4,112.71", "split": "test_paraphrase"}
+{"code": "KD-1947-K", "question": "What would one KD-1947-K set me back?", "answer": "$55.32", "split": "test_paraphrase"}
+{"code": "GA-4432-E", "question": "My manager asked what we pay per unit for GA-4432-E. What should I tell her?", "answer": "$8,060.68", "split": "test_paraphrase"}
+{"code": "AK-2762-B", "question": "If I buy a single unit of AK-2762-B, how much will I be charged?", "answer": "$5,094.33", "split": "test_paraphrase"}
+{"code": "AO-0460-S", "question": "If I buy a single unit of AO-0460-S, how much will I be charged?", "answer": "$8,009.03", "split": "test_paraphrase"}
+{"code": "YJ-4959-J", "question": "Can you remind me what YJ-4959-J goes for?", "answer": "$7,099.03", "split": "test_paraphrase"}
+{"code": "FB-9589-P", "question": "Before I order FB-9589-P, what is its listed amount in dollars?", "answer": "$9,926.10", "split": "test_paraphrase"}
+{"code": "MY-5759-O", "question": "My manager asked what we pay per unit for MY-5759-O. What should I tell her?", "answer": "$3,139.64", "split": "test_paraphrase"}
+{"code": "LU-2909-U", "question": "My manager asked what we pay per unit for LU-2909-U. What should I tell her?", "answer": "$6,866.25", "split": "test_paraphrase"}
+{"code": "TH-4590-C", "question": "My manager asked what we pay per unit for TH-4590-C. What should I tell her?", "answer": "$5,705.39", "split": "test_paraphrase"}
+{"code": "PF-4959-L", "question": "What would one PF-4959-L set me back?", "answer": "$1,793.16", "split": "test_paraphrase"}
+{"code": "WQ-2159-P", "question": "Can you remind me what WQ-2159-P goes for?", "answer": "$7,742.07", "split": "test_paraphrase"}
+{"code": "AA-4917-S", "question": "Before I order AA-4917-S, what is its listed amount in dollars?", "answer": "$7,218.19", "split": "test_paraphrase"}
+{"code": "HU-0792-R", "question": "If I buy a single unit of HU-0792-R, how much will I be charged?", "answer": "$3,290.23", "split": "test_paraphrase"}
+{"code": "ZI-3982-Y", "question": "My manager asked what we pay per unit for ZI-3982-Y. What should I tell her?", "answer": "$4,658.88", "split": "test_paraphrase"}
+{"code": "SM-9064-K", "question": "What would one SM-9064-K set me back?", "answer": "$4,940.03", "split": "test_paraphrase"}
+{"code": "UM-3595-B", "question": "Can you remind me what UM-3595-B goes for?", "answer": "$5,723.42", "split": "test_paraphrase"}
+{"code": "HZ-1197-V", "question": "My manager asked what we pay per unit for HZ-1197-V. What should I tell her?", "answer": "$867.88", "split": "test_paraphrase"}
+{"code": "MO-4471-F", "question": "Can you remind me what MO-4471-F goes for?", "answer": "$3,195.24", "split": "test_paraphrase"}
+{"code": "SS-6457-S", "question": "Can you remind me what SS-6457-S goes for?", "answer": "$2,130.99", "split": "test_paraphrase"}
+{"code": "GR-8235-X", "question": "Before I order GR-8235-X, what is its listed amount in dollars?", "answer": "$6,022.40", "split": "test_paraphrase"}
+{"code": "LC-5609-T", "question": "Can you remind me what LC-5609-T goes for?", "answer": "$9,037.91", "split": "test_paraphrase"}
+{"code": "MB-3855-I", "question": "Before I order MB-3855-I, what is its listed amount in dollars?", "answer": "$6,045.51", "split": "test_paraphrase"}
+{"code": "KD-7348-U", "question": "If I buy a single unit of KD-7348-U, how much will I be charged?", "answer": "$1,701.75", "split": "test_paraphrase"}
+{"code": "LJ-6653-J", "question": "Can you remind me what LJ-6653-J goes for?", "answer": "$8,245.40", "split": "test_paraphrase"}
+{"code": "UU-8479-O", "question": "Before I order UU-8479-O, what is its listed amount in dollars?", "answer": "$4,995.70", "split": "test_paraphrase"}
+{"code": "GU-8161-K", "question": "Can you remind me what GU-8161-K goes for?", "answer": "$1,548.13", "split": "test_paraphrase"}
+{"code": "DO-9968-S", "question": "Before I order DO-9968-S, what is its listed amount in dollars?", "answer": "$1,498.74", "split": "test_paraphrase"}
+{"code": "HN-1101-Z", "question": "Can you remind me what HN-1101-Z goes for?", "answer": "$4,918.00", "split": "test_paraphrase"}
+{"code": "TT-1283-W", "question": "Before I order TT-1283-W, what is its listed amount in dollars?", "answer": "$51.40", "split": "test_paraphrase"}
+{"code": "HR-0921-N", "question": "What would one HR-0921-N set me back?", "answer": "$1,227.83", "split": "test_paraphrase"}
+{"code": "BV-9585-X", "question": "If I buy a single unit of BV-9585-X, how much will I be charged?", "answer": "$1,317.15", "split": "test_paraphrase"}
+{"code": "YF-3323-D", "question": "Can you remind me what YF-3323-D goes for?", "answer": "$7,655.87", "split": "test_paraphrase"}
+{"code": "QW-2474-Q", "question": "Before I order QW-2474-Q, what is its listed amount in dollars?", "answer": "$1,383.05", "split": "test_paraphrase"}
+{"code": "PV-7644-C", "question": "What would one PV-7644-C set me back?", "answer": "$6,806.47", "split": "test_paraphrase"}
+{"code": "WI-9581-N", "question": "What would one WI-9581-N set me back?", "answer": "$6,130.60", "split": "test_paraphrase"}
+{"code": "CY-2306-M", "question": "My manager asked what we pay per unit for CY-2306-M. What should I tell her?", "answer": "$2,581.53", "split": "test_paraphrase"}
+{"code": "QF-1201-K", "question": "If I buy a single unit of QF-1201-K, how much will I be charged?", "answer": "$151.60", "split": "test_paraphrase"}
+{"code": "WT-1159-A", "question": "What would one WT-1159-A set me back?", "answer": "$1,773.80", "split": "test_paraphrase"}
+{"code": "OY-1614-U", "question": "If I buy a single unit of OY-1614-U, how much will I be charged?", "answer": "$1,206.14", "split": "test_paraphrase"}
+{"code": "YO-1019-B", "question": "My manager asked what we pay per unit for YO-1019-B. What should I tell her?", "answer": "$5,948.94", "split": "test_paraphrase"}
+{"code": "NU-5941-C", "question": "Before I order NU-5941-C, what is its listed amount in dollars?", "answer": "$7,463.72", "split": "test_paraphrase"}
+{"code": "RE-5828-J", "question": "If I buy a single unit of RE-5828-J, how much will I be charged?", "answer": "$4,753.19", "split": "test_paraphrase"}
+{"code": "BL-9473-O", "question": "What would one BL-9473-O set me back?", "answer": "$9,895.19", "split": "test_paraphrase"}
+{"code": "YD-8030-G", "question": "What would one YD-8030-G set me back?", "answer": "$2,276.26", "split": "test_paraphrase"}
+{"code": "UN-3271-T", "question": "Can you remind me what UN-3271-T goes for?", "answer": "$6,983.32", "split": "test_paraphrase"}
+{"code": "KG-8299-H", "question": "If I buy a single unit of KG-8299-H, how much will I be charged?", "answer": "$235.67", "split": "test_paraphrase"}
+{"code": "BL-0803-T", "question": "Before I order BL-0803-T, what is its listed amount in dollars?", "answer": "$9,935.71", "split": "test_paraphrase"}
+{"code": "SX-7046-L", "question": "What would one SX-7046-L set me back?", "answer": "$9,586.66", "split": "test_paraphrase"}
+{"code": "HV-0667-N", "question": "Before I order HV-0667-N, what is its listed amount in dollars?", "answer": "$6,291.54", "split": "test_paraphrase"}
+{"code": "OT-8318-G", "question": "If I buy a single unit of OT-8318-G, how much will I be charged?", "answer": "$3,227.31", "split": "test_paraphrase"}
+{"code": "YB-0550-J", "question": "If I buy a single unit of YB-0550-J, how much will I be charged?", "answer": "$7,477.44", "split": "test_paraphrase"}
+{"code": "EW-7458-L", "question": "Can you remind me what EW-7458-L goes for?", "answer": "$2,315.70", "split": "test_paraphrase"}
+{"code": "KQ-8714-Z", "question": "My manager asked what we pay per unit for KQ-8714-Z. What should I tell her?", "answer": "$7,435.20", "split": "test_paraphrase"}
+{"code": "HL-7556-H", "question": "My manager asked what we pay per unit for HL-7556-H. What should I tell her?", "answer": "$7,698.20", "split": "test_paraphrase"}
+{"code": "XK-3648-U", "question": "Can you remind me what XK-3648-U goes for?", "answer": "$1,787.15", "split": "test_paraphrase"}
+{"code": "MD-6229-C", "question": "Can you remind me what MD-6229-C goes for?", "answer": "$5,331.67", "split": "test_paraphrase"}
+{"code": "AK-9418-T", "question": "Can you remind me what AK-9418-T goes for?", "answer": "$4,911.22", "split": "test_paraphrase"}
+{"code": "QM-7532-N", "question": "If I buy a single unit of QM-7532-N, how much will I be charged?", "answer": "$9,585.04", "split": "test_paraphrase"}
+{"code": "ZJ-8818-A", "question": "What would one ZJ-8818-A set me back?", "answer": "$8,730.23", "split": "test_paraphrase"}
+{"code": "CC-1703-M", "question": "Before I order CC-1703-M, what is its listed amount in dollars?", "answer": "$3,950.58", "split": "test_paraphrase"}
+{"code": "PL-3252-B", "question": "Can you remind me what PL-3252-B goes for?", "answer": "$2,758.42", "split": "test_paraphrase"}
+{"code": "WZ-2942-X", "question": "Before I order WZ-2942-X, what is its listed amount in dollars?", "answer": "$5,066.76", "split": "test_paraphrase"}
+{"code": "IN-4942-F", "question": "Can you remind me what IN-4942-F goes for?", "answer": "$6,336.83", "split": "test_paraphrase"}
+{"code": "QG-4919-S", "question": "If I buy a single unit of QG-4919-S, how much will I be charged?", "answer": "$5,350.76", "split": "test_paraphrase"}
+{"code": "IF-6480-J", "question": "If I buy a single unit of IF-6480-J, how much will I be charged?", "answer": "$8,287.41", "split": "test_paraphrase"}
+{"code": "GF-8977-V", "question": "If I buy a single unit of GF-8977-V, how much will I be charged?", "answer": "$6,050.39", "split": "test_paraphrase"}
+{"code": "DR-0132-K", "question": "My manager asked what we pay per unit for DR-0132-K. What should I tell her?", "answer": "$6,356.41", "split": "test_paraphrase"}
+{"code": "UV-9572-Y", "question": "If I buy a single unit of UV-9572-Y, how much will I be charged?", "answer": "$2,307.45", "split": "test_paraphrase"}
+{"code": "VQ-7959-Y", "question": "Can you remind me what VQ-7959-Y goes for?", "answer": "$7,703.77", "split": "test_paraphrase"}
+{"code": "QO-7004-Y", "question": "Can you remind me what QO-7004-Y goes for?", "answer": "$7,357.77", "split": "test_paraphrase"}
+{"code": "NV-7552-P", "question": "Before I order NV-7552-P, what is its listed amount in dollars?", "answer": "$1,538.47", "split": "test_paraphrase"}
+{"code": "UT-2353-T", "question": "If I buy a single unit of UT-2353-T, how much will I be charged?", "answer": "$8,998.35", "split": "test_paraphrase"}
+{"code": "JV-5538-T", "question": "My manager asked what we pay per unit for JV-5538-T. What should I tell her?", "answer": "$3,040.93", "split": "test_paraphrase"}
+{"code": "SW-6436-Y", "question": "Can you remind me what SW-6436-Y goes for?", "answer": "$952.55", "split": "test_paraphrase"}
+{"code": "NQ-1526-I", "question": "Can you remind me what NQ-1526-I goes for?", "answer": "$2,018.05", "split": "test_paraphrase"}
+{"code": "YN-7172-O", "question": "My manager asked what we pay per unit for YN-7172-O. What should I tell her?", "answer": "$8,096.59", "split": "test_paraphrase"}
+{"code": "AF-5910-B", "question": "Can you remind me what AF-5910-B goes for?", "answer": "$6,213.69", "split": "test_paraphrase"}
+{"code": "LU-8367-A", "question": "My manager asked what we pay per unit for LU-8367-A. What should I tell her?", "answer": "$4,810.58", "split": "test_paraphrase"}
+{"code": "TC-2951-M", "question": "My manager asked what we pay per unit for TC-2951-M. What should I tell her?", "answer": "$7,819.52", "split": "test_paraphrase"}
+{"code": "HO-8740-J", "question": "What would one HO-8740-J set me back?", "answer": "$4,115.98", "split": "test_paraphrase"}
+{"code": "HL-8109-K", "question": "If I buy a single unit of HL-8109-K, how much will I be charged?", "answer": "$7,666.70", "split": "test_paraphrase"}
+{"code": "SZ-4829-V", "question": "If I buy a single unit of SZ-4829-V, how much will I be charged?", "answer": "$3,773.02", "split": "test_paraphrase"}
+{"code": "HG-5422-S", "question": "Can you remind me what HG-5422-S goes for?", "answer": "$5,142.08", "split": "test_paraphrase"}
+{"code": "QY-4265-X", "question": "Can you remind me what QY-4265-X goes for?", "answer": "$2,247.03", "split": "test_paraphrase"}
+{"code": "EY-4881-F", "question": "Before I order EY-4881-F, what is its listed amount in dollars?", "answer": "$1,484.13", "split": "test_paraphrase"}
+{"code": "UT-5435-D", "question": "My manager asked what we pay per unit for UT-5435-D. What should I tell her?", "answer": "$5,072.18", "split": "test_paraphrase"}
+{"code": "UM-5144-V", "question": "What would one UM-5144-V set me back?", "answer": "$2,493.14", "split": "test_paraphrase"}
+{"code": "QX-6249-W", "question": "My manager asked what we pay per unit for QX-6249-W. What should I tell her?", "answer": "$694.19", "split": "test_paraphrase"}
+{"code": "YQ-7441-Y", "question": "Can you remind me what YQ-7441-Y goes for?", "answer": "$1,205.91", "split": "test_paraphrase"}
+{"code": "PW-4342-D", "question": "Before I order PW-4342-D, what is its listed amount in dollars?", "answer": "$3,148.02", "split": "test_paraphrase"}
+{"code": "XZ-0460-I", "question": "What would one XZ-0460-I set me back?", "answer": "$6,334.22", "split": "test_paraphrase"}
+{"code": "EU-8180-P", "question": "My manager asked what we pay per unit for EU-8180-P. What should I tell her?", "answer": "$8,624.20", "split": "test_paraphrase"}
+{"code": "PF-6401-P", "question": "If I buy a single unit of PF-6401-P, how much will I be charged?", "answer": "$9,563.40", "split": "test_paraphrase"}
+{"code": "SR-0757-Q", "question": "Can you remind me what SR-0757-Q goes for?", "answer": "$1,365.25", "split": "test_paraphrase"}
+{"code": "WA-4483-E", "question": "What would one WA-4483-E set me back?", "answer": "$4,363.07", "split": "test_paraphrase"}
+{"code": "OZ-1465-E", "question": "What would one OZ-1465-E set me back?", "answer": "$4,771.95", "split": "test_paraphrase"}
+{"code": "QN-4089-Q", "question": "What would one QN-4089-Q set me back?", "answer": "$1,735.76", "split": "test_paraphrase"}
+{"code": "JZ-2400-O", "question": "If I buy a single unit of JZ-2400-O, how much will I be charged?", "answer": "$5,729.70", "split": "test_paraphrase"}
+{"code": "MR-0758-V", "question": "Before I order MR-0758-V, what is its listed amount in dollars?", "answer": "$4,317.95", "split": "test_paraphrase"}
+{"code": "LW-2104-S", "question": "If I buy a single unit of LW-2104-S, how much will I be charged?", "answer": "$6,634.06", "split": "test_paraphrase"}
+{"code": "TP-8576-H", "question": "My manager asked what we pay per unit for TP-8576-H. What should I tell her?", "answer": "$7,899.99", "split": "test_paraphrase"}
+{"code": "NL-1475-J", "question": "If I buy a single unit of NL-1475-J, how much will I be charged?", "answer": "$8,264.20", "split": "test_paraphrase"}
+{"code": "JO-0640-F", "question": "Before I order JO-0640-F, what is its listed amount in dollars?", "answer": "$1,001.11", "split": "test_paraphrase"}
+{"code": "TA-5099-G", "question": "My manager asked what we pay per unit for TA-5099-G. What should I tell her?", "answer": "$5,254.31", "split": "test_paraphrase"}
+{"code": "VW-1153-A", "question": "Can you remind me what VW-1153-A goes for?", "answer": "$5,429.63", "split": "test_paraphrase"}
+{"code": "DM-1130-V", "question": "Before I order DM-1130-V, what is its listed amount in dollars?", "answer": "$8,611.07", "split": "test_paraphrase"}
+{"code": "WC-2317-Y", "question": "What would one WC-2317-Y set me back?", "answer": "$2,225.24", "split": "test_paraphrase"}
+{"code": "ZG-8390-E", "question": "What would one ZG-8390-E set me back?", "answer": "$4,492.23", "split": "test_paraphrase"}
+{"code": "ZE-9179-H", "question": "My manager asked what we pay per unit for ZE-9179-H. What should I tell her?", "answer": "$8,416.05", "split": "test_paraphrase"}
