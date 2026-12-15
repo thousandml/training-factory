@@ -26,6 +26,11 @@ PORT=${PORT:-8011}
 T=$ROOT/training
 mkdir -p "$OUT/adapters" "$OUT/results" "$OUT/logs"
 
+# ---- checks before a long run
+[[ -f $MODEL/config.json ]] || { echo "!! no model at MODEL=$MODEL (set CQ_MODEL or MODEL to the CQ checkpoint folder)"; exit 1; }
+[[ -f $DATA/train.jsonl ]] || { echo "!! no data at DATA=$DATA"; exit 1; }
+python -c "import cq.cq_kernels" 2>/dev/null || { echo "!! cq.cq_kernels does not import (see README step 1)"; exit 1; }
+
 # ---- train
 for run in $RUNS; do
   dir=$OUT/adapters/$run
@@ -43,7 +48,8 @@ for run in $RUNS; do
     --targets "$TARGETS" --batch-size "$BATCH" --grad-accum "$ACCUM" --max-length "$MAXLEN" \
     --max-steps "$STEPS" --learning-rate "$lr" --seed "$SEED" --comparison-logs --benchmark \
     "${kind[@]}" --output "$dir" > "$OUT/logs/train_$run.log" 2>&1 \
-    || { echo "!! $run: training failed (see $OUT/logs/train_$run.log)"; continue; }
+    || { echo "!! $run: training failed. Last lines of $OUT/logs/train_$run.log:"
+         tail -n 25 "$OUT/logs/train_$run.log" | sed 's/^/   | /'; continue; }
 done
 
 # ---- serve and score (GCMP and LoRA adapters need separate servers)
@@ -60,15 +66,15 @@ serve_and_score() {  # group, then run names
   local group=$1; shift
   local names=() run
   for run in "$@"; do [[ -f $OUT/adapters/$run/adapter_config.json ]] && names+=("$run"); done
-  [[ $group == gcmp ]] && names=(base "${names[@]}")
-  (( ${#names[@]} )) || return 0
+  if (( ${#names[@]} == 0 )); then echo "== $group: no trained adapters, skipping"; return 0; fi
   local envs=() args=() rank=8
-  if [[ $group == gcmp && ${#names[@]} -gt 1 ]]; then
-    python - "$OUT" "${names[@]:1}" > "$OUT/gcmp_adapters.json" <<'PY'
+  if [[ $group == gcmp ]]; then
+    python - "$OUT" "${names[@]}" > "$OUT/gcmp_adapters.json" <<'PY'
 import json, sys
 print(json.dumps({n: f'{sys.argv[1]}/adapters/{n}' for n in sys.argv[2:]}, indent=1))
 PY
     envs=(CQ_GCMP_ADAPTERS="$OUT/gcmp_adapters.json" VLLM_USE_V2_MODEL_RUNNER=0)
+    names=(base "${names[@]}")                     # score the base model on the same server
   else
     for run in "${names[@]}"; do r=${run%_*}; r=${r#lora}; while (( rank < r )); do rank=$((rank * 2)); done; done
     args=(--enable-lora --max-lora-rank "$rank" --max-loras "${#names[@]}" --max-cpu-loras "${#names[@]}"
@@ -83,7 +89,8 @@ PY
     python "$T/eval_recall.py" score --url "http://localhost:$PORT" --data "$DATA" \
       --models "$(IFS=,; echo "${names[*]}")" --out "$OUT/results/$group.json"
   else
-    echo "!! $group: server failed (see $OUT/logs/serve_$group.log)"
+    echo "!! $group: server failed. Last lines of $OUT/logs/serve_$group.log:"
+    tail -n 25 "$OUT/logs/serve_$group.log" | sed 's/^/   | /'
   fi
   kill $pid 2>/dev/null; wait $pid 2>/dev/null; sleep 5
 }
@@ -93,5 +100,6 @@ for run in $RUNS; do [[ $run == gcmp_* ]] && gcmp_runs+=("$run") || lora_runs+=(
 serve_and_score gcmp "${gcmp_runs[@]}"
 serve_and_score lora "${lora_runs[@]}"
 
+compgen -G "$OUT/results/*.json" >/dev/null || { echo "!! no results to summarize"; exit 1; }
 python "$T/eval_recall.py" summary "$OUT/results/*.json" --output "$OUT/summary.md"
 echo "Summary: $OUT/summary.md   Every reply: $OUT/results/<group>.json"
