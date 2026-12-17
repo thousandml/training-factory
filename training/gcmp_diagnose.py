@@ -55,7 +55,7 @@ def worker_report(worker):
 def token_ids(tok, row, max_length):
     if row.get("messages"):
         ids = tok.apply_chat_template(row["messages"], tokenize=True, add_generation_prompt=False)
-        if isinstance(ids, dict):
+        if hasattr(ids, "keys"):
             ids = ids["input_ids"]
     else:
         ids = tok(row["text"])["input_ids"]
